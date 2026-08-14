@@ -1,7 +1,7 @@
-# 📋 MiDespensa — Backlog / TODO
+# 📋 Vesta — Backlog / TODO
 
 Registro vivo de decisiones y pendientes. El diseño detallado vive en los skills
-(`.agents/skills/midespensa` y `midespensa-mobile`); acá va la priorización.
+(`.agents/skills/vesta` y `vesta-mobile`); acá va la priorización.
 
 ## Decisiones tomadas
 - **Proveedor de IA: Google Gemini** (`@google/genai`), modelo `gemini-2.0-flash`.
@@ -15,16 +15,26 @@ Registro vivo de decisiones y pendientes. El diseño detallado vive en los skill
 
 ## MVP (en orden)
 
-### Fase 0 — Setup del monorepo
-- [ ] `backend/` Express + TS (ESM) corriendo con `/api/health`.
-- [ ] `mobile/` Expo + TS corriendo en Expo Go.
-- [ ] `docker-compose.yml` con MySQL + `db/init-01.sql`.
+### Fase 0 — Setup del monorepo ✅
+- [x] `backend/` Express + TS (ESM) corriendo con `/api/health`.
+- [x] `mobile/` Expo + TS (Expo Router) scaffolding listo.
+- [x] `docker-compose.yml` con MySQL (`vesta-mysql`) + `db/init-01.sql`.
 
-### Fase 1 — Auth + Hogar
-- [ ] register/login/refresh con JWT; `bcryptjs`.
-- [ ] Al registrarse, crear `Household` personal.
-- [ ] Middleware `auth` inyecta `user` + `household`.
-- [ ] **Tests** de `auth.service`.
+### Fase 1 — Auth + Hogar ✅
+- [x] register/login/refresh con JWT (access 15m / refresh 30d); `bcryptjs`.
+- [x] Al registrarse, crea `Household` personal (rol `owner`) en transacción.
+- [x] Middleware `auth` inyecta `req.auth` (userId + householdId).
+- [x] `GET /api/household` con miembros (sin datos sensibles).
+- [x] Modelos Sequelize `Household` + `User` con `sync({ alter })` en dev.
+- [~] Tests: unitarios de `jwt.handle` y `password.handle` (5 casos ✅).
+      Falta test de integración de `auth.service` (con SQLite en memoria) — se
+      arma junto con `pantry.service` en Fase 3.
+- Verificado end-to-end: smoke test de 19 casos contra MySQL real, 19/19 OK.
+
+**Limitación conocida (aceptable para MVP):** un solo `refresh_token` por usuario.
+Cada login/refresh rota el token → invalida sesiones anteriores en otros
+dispositivos. Si más adelante se quiere multi-dispositivo, pasar a una tabla
+`sessions` (N tokens por usuario).
 
 ### Fase 2 — Inventario
 - [ ] CRUD categorías, productos, despensa (pantry).

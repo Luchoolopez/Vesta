@@ -1,5 +1,5 @@
 -- ============================================================
--- MiDespensa — schema inicial
+-- Vesta — schema inicial
 -- Fase 0: placeholder. El schema completo (households, users,
 -- categories, products, pantry_items, shopping_list_items,
 -- consumption_logs, recipes) se agrega en la Fase 1/2.

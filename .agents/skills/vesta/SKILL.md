@@ -1,11 +1,11 @@
 ---
-name: midespensa
+name: vesta
 description: App móvil para llevar el inventario de comida del hogar como una agenda, armar la lista de compras automáticamente al descontar stock, y sugerir recetas con IA (Google Gemini) usando los productos que el usuario ya tiene. Incluye escaneo de código de barras (Open Food Facts) y hogar compartido.
 metadata:
   type: project
 ---
 
-# MiDespensa
+# Vesta
 
 App móvil donde cada hogar anota el **stock de comida de su casa** (cuántos
 paquetes de yerba, cuántas latas de tomate, etc.), como si fuera una agenda de
@@ -22,7 +22,7 @@ Tres pilares:
 Mismo esqueleto de proyecto que **AR-restaurant-software**: monorepo con un
 backend Node/Express/TS/Sequelize/MySQL y un cliente aparte. La diferencia es
 que acá el cliente es una **app móvil (Expo/React Native)** — ver el skill
-`midespensa-mobile`.
+`vesta-mobile`.
 
 ## Objetivo del producto
 
@@ -126,7 +126,7 @@ hooks/componentes críticos). No bloquea el MVP.
 - API REST
 
 ### Cliente
-- **App móvil Expo / React Native + TypeScript** (ver `midespensa-mobile`).
+- **App móvil Expo / React Native + TypeScript** (ver `vesta-mobile`).
 
 ### Servicios externos
 - **Google Gemini** — recetas (key solo en backend).
@@ -143,7 +143,7 @@ hooks/componentes críticos). No bloquea el MVP.
 
 ## Estructura de carpetas
 
-El cliente móvil se detalla en `midespensa-mobile`; acá va el backend y el layout
+El cliente móvil se detalla en `vesta-mobile`; acá va el backend y el layout
 general. **Misma arquitectura por capas que AR-restaurante:** `routes →
 controllers → services → models`, con `middlewares`, `validations` (Zod) y
 `config` transversales. Un archivo por entidad con sufijo por rol.
@@ -235,9 +235,9 @@ backend/
 ### Layout general del repo
 
 ```
-MiDespensa/
+Vesta/
   backend/          # Node + Express + TS (ver arriba)
-  mobile/           # Expo + React Native + TS (ver skill midespensa-mobile)
+  mobile/           # Expo + React Native + TS (ver skill vesta-mobile)
   db/
     init-01.sql          # schema (CREATE TABLE)
     init-02-seed.sql     # datos de ejemplo (hogar demo, productos)
@@ -245,8 +245,8 @@ MiDespensa/
   to_do.md               # backlog priorizado
   .agents/
     skills/
-      midespensa/          # este skill (producto + backend)
-      midespensa-mobile/   # skill app móvil + diseño
+      vesta/          # este skill (producto + backend)
+      vesta-mobile/   # skill app móvil + diseño
 ```
 
 ---

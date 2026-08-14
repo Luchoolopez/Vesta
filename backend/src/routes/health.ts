@@ -14,7 +14,7 @@ router.get('/', async (_req, res) => {
 
   res.json({
     status: 'ok',
-    service: 'midespensa-backend',
+    service: 'vesta-backend',
     db,
     timestamp: new Date().toISOString(),
   });

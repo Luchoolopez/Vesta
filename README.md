@@ -1,9 +1,9 @@
-# 🥫 MiDespensa
+# 🥫 Vesta
 
 App móvil para llevar el inventario de comida de tu casa como si fuera una agenda.
 Sabés en todo momento qué tenés, cuánto te queda y qué te falta comprar cuando vas
 al súper. Una lista de compras se va armando sola a medida que descontás productos,
-y una sección con **IA (Claude)** te sugiere recetas usando lo que ya tenés anotado.
+y una sección con **IA (Google Gemini)** te sugiere recetas usando lo que ya tenés anotado.
 
 > Mismo esqueleto de proyecto que **AR-restaurant-software**: monorepo con
 > `backend/` (Express + TS + Sequelize + MySQL) y cliente aparte. Acá el cliente
@@ -17,7 +17,7 @@ y una sección con **IA (Claude)** te sugiere recetas usando lo que ya tenés an
    yerba, 5 latas de tomate). Editás cantidades a medida que consumís.
 2. **Lista de compras inteligente** — Cuando un producto baja de un mínimo que vos
    definís, se sugiere agregarlo solo a la lista. También podés agregar ítems a mano.
-3. **Recetas con IA** — Le pasás a Claude los productos que tenés y devuelve recetas
+3. **Recetas con IA** — Le pasás a Gemini los productos que tenés y devuelve recetas
    posibles con esos ingredientes.
 
 ---
@@ -45,7 +45,7 @@ y una sección con **IA (Claude)** te sugiere recetas usando lo que ya tenés an
 ## 🗂️ Estructura del repositorio (monorepo)
 
 ```
-MiDespensa/
+Vesta/
   README.md
   .env.example
   .gitignore
@@ -59,12 +59,12 @@ MiDespensa/
       config/                   # config, cors, database
       models/                   # modelos Sequelize (+ index.ts con asociaciones)
       controllers/              # una por entidad (*.controller.ts)
-      services/                 # lógica de negocio (incl. ai.service = Claude)
+      services/                 # lógica de negocio (incl. ai.service = Gemini)
       routes/                   # routers Express (index.ts los monta)
       middlewares/              # auth JWT, error, validateSchema
       validations/              # esquemas Zod por entidad
       utils/                    # app.error, jwt.handle, password.handle
-  mobile/                       # App Expo (ver skill midespensa-mobile)
+  mobile/                       # App Expo (ver skill vesta-mobile)
     app/                        # rutas (Expo Router)
     src/
       api/                      # cliente HTTP + hooks React Query
@@ -75,8 +75,8 @@ MiDespensa/
       types/
   .agents/
     skills/
-      midespensa/               # skill: producto + backend
-      midespensa-mobile/        # skill: app móvil + diseño
+      vesta/               # skill: producto + backend
+      vesta-mobile/        # skill: app móvil + diseño
 ```
 
 ---
@@ -92,7 +92,7 @@ MiDespensa/
 ```bash
 cd backend
 npm install
-cp ../.env.example .env      # completá credenciales de MySQL y CLAUDE_API_KEY
+cp ../.env.example .env      # completá credenciales de MySQL y GEMINI_API_KEY
 npm run dev                  # API en http://localhost:3000
 ```
 
@@ -107,8 +107,8 @@ npm start                    # escaneás el QR con Expo Go
 
 ## 🗺️ Roadmap
 
-- [ ] **Fase 0** — Setup del monorepo (backend + mobile vacíos corriendo)
-- [ ] **Fase 1** — Auth (registro/login con JWT) + hogar
+- [x] **Fase 0** — Setup del monorepo (backend + mobile corriendo) ✅
+- [x] **Fase 1** — Auth (registro/login/refresh con JWT) + hogar ✅
 - [ ] **Fase 2** — CRUD de inventario (despensa) + categorías + paginación/búsqueda
 - [ ] **Fase 3** — Lista de compras + sugerencia automática por mínimo + historial
 - [ ] **Fase 4** — Recetas con IA (Gemini) + manejo de errores + rate limit
@@ -118,7 +118,7 @@ npm start                    # escaneás el QR con Expo Go
 
 ## 📐 Modelo de datos (resumen)
 
-Detalle completo en el skill `midespensa`.
+Detalle completo en el skill `vesta`.
 
 - **households** — hogar: agrupa usuarios y toda la data (multi-usuario)
 - **users** — cuentas de usuario (pertenecen a un hogar)

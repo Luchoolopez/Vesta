@@ -1,0 +1,47 @@
+import {
+  DataTypes,
+  Model,
+  type InferAttributes,
+  type InferCreationAttributes,
+  type CreationOptional,
+  type NonAttribute,
+} from 'sequelize';
+import { sequelize } from '../config/database.js';
+import type { Household } from './Household.model.js';
+
+export type RolHogar = 'owner' | 'member';
+
+/** Usuario. Pertenece a un hogar (household_id). */
+export class User extends Model<InferAttributes<User>, InferCreationAttributes<User>> {
+  declare id: CreationOptional<number>;
+  declare householdId: number;
+  declare email: string;
+  declare passwordHash: string;
+  declare nombre: string;
+  declare rolHogar: CreationOptional<RolHogar>;
+  declare refreshToken: CreationOptional<string | null>;
+  declare readonly createdAt: CreationOptional<Date>;
+  declare readonly updatedAt: CreationOptional<Date>;
+
+  // Asociación (se completa en models/index.ts)
+  declare household?: NonAttribute<Household>;
+}
+
+User.init(
+  {
+    id: { type: DataTypes.INTEGER.UNSIGNED, autoIncrement: true, primaryKey: true },
+    householdId: { type: DataTypes.INTEGER.UNSIGNED, allowNull: false },
+    email: { type: DataTypes.STRING(180), allowNull: false, unique: true },
+    passwordHash: { type: DataTypes.STRING(255), allowNull: false },
+    nombre: { type: DataTypes.STRING(120), allowNull: false },
+    rolHogar: {
+      type: DataTypes.ENUM('owner', 'member'),
+      allowNull: false,
+      defaultValue: 'member',
+    },
+    refreshToken: { type: DataTypes.TEXT, allowNull: true },
+    createdAt: DataTypes.DATE,
+    updatedAt: DataTypes.DATE,
+  },
+  { sequelize, tableName: 'users', modelName: 'User' },
+);

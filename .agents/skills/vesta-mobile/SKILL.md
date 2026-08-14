@@ -1,13 +1,13 @@
 ---
-name: midespensa-mobile
-description: Estructura y diseño de la app móvil (Expo + React Native + TS) de MiDespensa. Navegación con Expo Router, cliente API con React Query, pantallas de despensa/lista/recetas y design tokens. Complementa al skill midespensa.
+name: vesta-mobile
+description: Estructura y diseño de la app móvil (Expo + React Native + TS) de Vesta. Navegación con Expo Router, cliente API con React Query, pantallas de despensa/lista/recetas y design tokens. Complementa al skill vesta.
 metadata:
   type: project
 ---
 
 # SKILL.mobile — App móvil & diseño
 
-Documento de la app móvil de MiDespensa. Complementa al skill `midespensa`
+Documento de la app móvil de Vesta. Complementa al skill `vesta`
 (producto + backend). Ocupa el lugar que en AR-restaurante ocupaba el frontend
 web (`ar-restaurant-menu-design`), pero acá el cliente es **nativo con Expo**,
 no una web con Vite.
