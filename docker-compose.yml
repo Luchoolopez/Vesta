@@ -1,0 +1,23 @@
+services:
+  mysql:
+    image: mysql:8.4
+    container_name: midespensa-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-rootpass}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-midespensa}
+      MYSQL_USER: ${MYSQL_USER:-midespensa_user}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-midespensa_password}
+    ports:
+      - '3306:3306'
+    volumes:
+      - midespensa_mysql_data:/var/lib/mysql
+      - ./db:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ['CMD', 'mysqladmin', 'ping', '-h', 'localhost', '-p${MYSQL_ROOT_PASSWORD:-rootpass}']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  midespensa_mysql_data:
