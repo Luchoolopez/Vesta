@@ -3,7 +3,7 @@ import {
   sequelize,
   PantryItem,
   Product,
-  Category,
+  Location,
   ShoppingListItem,
   ConsumptionLog,
 } from '../models/index.js';
@@ -73,7 +73,7 @@ export async function list(householdId: number, q: ListPantryQuery) {
 
   const productWhere: Record<string, unknown> = {};
   if (q.search) productWhere.nombre = { [Op.like]: `%${q.search}%` };
-  if (q.categoryId) productWhere.categoryId = q.categoryId;
+  if (q.locationId) productWhere.locationId = q.locationId;
   const hasProductFilter = Object.keys(productWhere).length > 0;
 
   const { rows, count } = await PantryItem.findAndCountAll({
@@ -84,7 +84,7 @@ export async function list(householdId: number, q: ListPantryQuery) {
         as: 'product',
         required: true,
         where: hasProductFilter ? (productWhere as WhereOptions) : undefined,
-        include: [{ model: Category, as: 'category', attributes: ['id', 'nombre'] }],
+        include: [{ model: Location, as: 'location', attributes: ['id', 'nombre'] }],
       },
     ],
     order: [['updatedAt', 'DESC']],

@@ -31,7 +31,7 @@ export const listPantryQuerySchema = z.object({
   page: z.coerce.number().int().min(1).default(1),
   limit: z.coerce.number().int().min(1).max(100).default(20),
   search: z.string().trim().max(120).optional(),
-  categoryId: z.coerce.number().int().positive().optional(),
+  locationId: z.coerce.number().int().positive().optional(),
   belowMin: z.enum(['true', 'false']).optional(),
 });
 

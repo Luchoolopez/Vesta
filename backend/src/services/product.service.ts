@@ -1,5 +1,5 @@
 import { Op, UniqueConstraintError, type WhereOptions } from 'sequelize';
-import { Product, Category } from '../models/index.js';
+import { Product, Location } from '../models/index.js';
 import { AppError } from '../utils/app.error.js';
 import { parsePagination, buildPage } from '../utils/pagination.js';
 import type {
@@ -8,11 +8,11 @@ import type {
   ListProductsQuery,
 } from '../validations/product.validation.js';
 
-const withCategory = { model: Category, as: 'category', attributes: ['id', 'nombre'] };
+const withLocation = { model: Location, as: 'location', attributes: ['id', 'nombre'] };
 
-async function assertCategory(householdId: number, categoryId: number): Promise<void> {
-  const category = await Category.findOne({ where: { id: categoryId, householdId } });
-  if (!category) throw AppError.badRequest('La categoría no existe en tu hogar');
+async function assertLocation(householdId: number, locationId: number): Promise<void> {
+  const location = await Location.findOne({ where: { id: locationId, householdId } });
+  if (!location) throw AppError.badRequest('La ubicación no existe en tu hogar');
 }
 
 async function findOwned(householdId: number, id: number): Promise<Product> {
@@ -26,11 +26,11 @@ export async function list(householdId: number, q: ListProductsQuery) {
 
   const where: Record<string, unknown> = { householdId };
   if (q.search) where.nombre = { [Op.like]: `%${q.search}%` };
-  if (q.categoryId) where.categoryId = q.categoryId;
+  if (q.locationId) where.locationId = q.locationId;
 
   const { rows, count } = await Product.findAndCountAll({
     where: where as WhereOptions,
-    include: [withCategory],
+    include: [withLocation],
     order: [['nombre', 'ASC']],
     limit,
     offset,
@@ -42,20 +42,20 @@ export async function list(householdId: number, q: ListProductsQuery) {
 export async function getById(householdId: number, id: number) {
   const product = await Product.findOne({
     where: { id, householdId },
-    include: [withCategory],
+    include: [withLocation],
   });
   if (!product) throw AppError.notFound('Producto no encontrado');
   return product;
 }
 
 export async function create(householdId: number, input: CreateProductInput) {
-  if (input.categoryId) await assertCategory(householdId, input.categoryId);
+  if (input.locationId) await assertLocation(householdId, input.locationId);
   try {
     return await Product.create({
       householdId,
       nombre: input.nombre,
       unidad: input.unidad,
-      categoryId: input.categoryId ?? null,
+      locationId: input.locationId ?? null,
       barcode: input.barcode ?? null,
       imagenUrl: input.imagenUrl ?? null,
     });
@@ -69,7 +69,7 @@ export async function create(householdId: number, input: CreateProductInput) {
 
 export async function update(householdId: number, id: number, input: UpdateProductInput) {
   const product = await findOwned(householdId, id);
-  if (input.categoryId) await assertCategory(householdId, input.categoryId);
+  if (input.locationId) await assertLocation(householdId, input.locationId);
   try {
     return await product.update(input);
   } catch (err) {

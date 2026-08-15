@@ -1,8 +1,18 @@
-import { sequelize, Household, User } from '../models/index.js';
+import { sequelize, Household, User, Location } from '../models/index.js';
 import { hashPassword, comparePassword } from '../utils/password.handle.js';
 import { signAccessToken, signRefreshToken, verifyRefreshToken } from '../utils/jwt.handle.js';
 import { AppError } from '../utils/app.error.js';
 import type { LoginInput, RegisterInput } from '../validations/auth.validation.js';
+
+/** Ubicaciones con las que arranca todo hogar nuevo (las del diseño). */
+const UBICACIONES_POR_DEFECTO = [
+  { nombre: 'Heladera', icono: 'fridge' },
+  { nombre: 'Almacén', icono: 'pantry' },
+  { nombre: 'Freezer', icono: 'freezer' },
+  { nombre: 'Frutas y Verduras', icono: 'produce' },
+  { nombre: 'Especias', icono: 'spices' },
+  { nombre: 'Otros', icono: 'other' },
+] as const;
 
 interface PublicUser {
   id: number;
@@ -50,6 +60,12 @@ export async function register(input: RegisterInput) {
         nombre: input.nombre,
         rolHogar: 'owner',
       },
+      { transaction: t },
+    );
+
+    // Ubicaciones por defecto para que la despensa no arranque vacía.
+    await Location.bulkCreate(
+      UBICACIONES_POR_DEFECTO.map((u, i) => ({ householdId: household.id, ...u, orden: i })),
       { transaction: t },
     );
 

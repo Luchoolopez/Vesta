@@ -7,7 +7,7 @@ import {
   type NonAttribute,
 } from 'sequelize';
 import { sequelize } from '../config/database.js';
-import type { Category } from './Category.model.js';
+import type { Location } from './Location.model.js';
 
 /** Unidades soportadas para un producto. */
 export const UNIDADES = [
@@ -28,7 +28,7 @@ export type Unidad = (typeof UNIDADES)[number];
 export class Product extends Model<InferAttributes<Product>, InferCreationAttributes<Product>> {
   declare id: CreationOptional<number>;
   declare householdId: number;
-  declare categoryId: CreationOptional<number | null>;
+  declare locationId: CreationOptional<number | null>;
   declare nombre: string;
   declare unidad: CreationOptional<Unidad>;
   declare barcode: CreationOptional<string | null>;
@@ -37,14 +37,14 @@ export class Product extends Model<InferAttributes<Product>, InferCreationAttrib
   declare readonly createdAt: CreationOptional<Date>;
   declare readonly updatedAt: CreationOptional<Date>;
 
-  declare category?: NonAttribute<Category | null>;
+  declare location?: NonAttribute<Location | null>;
 }
 
 Product.init(
   {
     id: { type: DataTypes.INTEGER.UNSIGNED, autoIncrement: true, primaryKey: true },
     householdId: { type: DataTypes.INTEGER.UNSIGNED, allowNull: false },
-    categoryId: { type: DataTypes.INTEGER.UNSIGNED, allowNull: true },
+    locationId: { type: DataTypes.INTEGER.UNSIGNED, allowNull: true },
     nombre: { type: DataTypes.STRING(120), allowNull: false },
     unidad: { type: DataTypes.STRING(20), allowNull: false, defaultValue: 'unidad' },
     barcode: { type: DataTypes.STRING(64), allowNull: true },

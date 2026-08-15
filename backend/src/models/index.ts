@@ -2,7 +2,7 @@ import { isDev } from '../config/config.js';
 import { sequelize } from '../config/database.js';
 import { Household } from './Household.model.js';
 import { User } from './User.model.js';
-import { Category } from './Category.model.js';
+import { Location } from './Location.model.js';
 import { Product } from './Product.model.js';
 import { PantryItem } from './PantryItem.model.js';
 import { ShoppingListItem } from './ShoppingListItem.model.js';
@@ -13,14 +13,14 @@ import { Recipe } from './Recipe.model.js';
 Household.hasMany(User, { foreignKey: 'householdId', as: 'members', onDelete: 'CASCADE' });
 User.belongsTo(Household, { foreignKey: 'householdId', as: 'household' });
 
-Household.hasMany(Category, { foreignKey: 'householdId', as: 'categories', onDelete: 'CASCADE' });
-Category.belongsTo(Household, { foreignKey: 'householdId', as: 'household' });
+Household.hasMany(Location, { foreignKey: 'householdId', as: 'locations', onDelete: 'CASCADE' });
+Location.belongsTo(Household, { foreignKey: 'householdId', as: 'household' });
 
 Household.hasMany(Product, { foreignKey: 'householdId', as: 'products', onDelete: 'CASCADE' });
 Product.belongsTo(Household, { foreignKey: 'householdId', as: 'household' });
 
-Category.hasMany(Product, { foreignKey: 'categoryId', as: 'products', onDelete: 'SET NULL' });
-Product.belongsTo(Category, { foreignKey: 'categoryId', as: 'category' });
+Location.hasMany(Product, { foreignKey: 'locationId', as: 'products', onDelete: 'SET NULL' });
+Product.belongsTo(Location, { foreignKey: 'locationId', as: 'location' });
 
 Household.hasMany(PantryItem, { foreignKey: 'householdId', as: 'pantryItems', onDelete: 'CASCADE' });
 PantryItem.belongsTo(Household, { foreignKey: 'householdId', as: 'household' });
@@ -62,7 +62,7 @@ export {
   sequelize,
   Household,
   User,
-  Category,
+  Location,
   Product,
   PantryItem,
   ShoppingListItem,

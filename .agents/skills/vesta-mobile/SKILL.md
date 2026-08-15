@@ -124,29 +124,69 @@ mobile/
 
 ---
 
-## 4. Design tokens (`src/theme/tokens.ts`)
+## 4. Design tokens (`src/theme/tokens.ts`) — extraídos de Figma
+
+**Fuente de verdad:** archivo de Figma `K7eRdKLidqWUAr8hiUvmlC` ("Vesta").
+Los valores de abajo salieron de `get_design_context`, no son inventados.
+Ningún componente debe hardcodear colores/tamaños: todo sale de `@/theme`.
 
 ```
 Colores
-  brand        #22C55E   (verde "fresco", acento principal)
-  brandFg      #FFFFFF   (texto sobre brand)
-  bg           #FFFFFF
-  surface      #F8FAFC   (cards / fondos suaves)
-  text         #0F172A
-  muted        #64748B
-  danger       #EF4444   (bajo mínimo / vencido)
-  warning      #F59E0B   (por vencer)
-Tipografía
-  font: system / Inter
-  tamaños: 12 / 14 / 16 / 20 / 28
-Radios
-  sm 8 · md 12 · lg 20 (cards)
-Spacing
-  escala de 4 (4, 8, 12, 16, 24, 32)
+  bg           #f9fafb   fondo de pantalla
+  surface      #ffffff   tarjetas, inputs, nav
+  surfaceMuted #f9fafb   cajita de ícono, badge
+  brand        #556e5d   verde salvia (botones, FAB, tab activo, links)
+  brandSoft    #edf2ee   fondo de ilustración decorativa
+  brandBorder  #d1ddd6   borde de campos de formulario
+  accent       #e37d64   terracota (ilustración, errores)
+  text         #111827   texto principal
+  textMuted    #4b5563   secundario (saludo, badges)
+  textSubtle   #9ca3af   placeholders, tabs inactivos
+  border       #e9ecef   borde neutro (tarjetas, chips, nav)
+  avatarBg     #e2e8f0
+
+Tipografía  (RN: se nombra el archivo exacto, NO se usa fontWeight)
+  display  Philosopher_700Bold   wordmark "vesta" (64)
+  heading  Outfit_400/600/700    títulos, formularios, botones
+  body     Inter_400/600/700     texto de interfaz (chips, badges, tabs)
+  tamaños: 11 tab · 12 badge · 13 chip · 14 sm · 15 base · 16 md · 24 title · 64 wordmark
+
+Radios      6 · 8 · 10 · 14 (input/card) · 16 (botón) · 20 · 28 (fab) · 32 · 999 (pill)
+Spacing     2 4 6 8 10 12 14 16 20 · 24 (padding de pantalla) · 32
+Alturas     searchBar 44 · input 52 · button 56 · bottomNav 72 · avatar/fab 40/56
+Íconos      16 chip · 18 tarjeta/buscador · 20 ojo/nav · 24 FAB
+Sombras     fab    0 8 8 rgba(85,110,93,0.25)
+            button 0 8 8 rgba(85,110,93,0.13)
 ```
 
-Definir en un solo lugar y consumir desde ahí (o mapear a `tailwind.config` si se
-usa NativeWind). Soportar dark mode a futuro con las mismas keys.
+**Estilado:** StyleSheet de React Native + tokens (NO Tailwind/NativeWind — el
+propio Figma MCP advierte de no instalar Tailwind, y el template ya usa
+StyleSheet). Dark mode a futuro con las mismas keys.
+
+## 4b. Componentes base (`src/components/ui/`)
+
+Ya implementados y verificados contra el diseño:
+
+| Componente | Qué es |
+|-----------|--------|
+| `Text` | tipografía con variants: wordmark, title, subtitle, label, body, caption, chip, badge, tab |
+| `Button` | CTA primario (brand, h56, r16, sombra), secondary, ghost; estados loading/disabled |
+| `Input` | label + campo h52 r14 borde sage; `secureToggle` para el ojito; estado error |
+| `SearchBar` | buscador h44 r14 con lupa |
+| `Card` | tarjeta blanca r14 p14, opcionalmente táctil |
+| `Chip` | píldora de filtro con ícono, estado seleccionado |
+| `Badge` | píldora informativa ("12 productos") |
+| `IconBox` | cuadrado 32 r10 que enmarca el ícono de ubicación |
+| `Fab` | botón flotante verde con `+` |
+| `LocationIcon` | mapea `location.icono` del backend → ícono Lucide |
+| `Screen` | contenedor con safe area y fondo de app |
+
+**Íconos:** `lucide-react-native`. El diseño está hecho con el set de Lucide, así
+que los nombres mapean 1:1 (`refrigerator`, `shelving-unit`, `snowflake`, `leaf`,
+`circle-x`, `box`, `plus`, `search`, `eye`). Usar el glifo que indica el diseño.
+
+**Fuentes:** se cargan con `useFonts` en `src/app/_layout.tsx` desde
+`@expo-google-fonts/{inter,outfit,philosopher}`.
 
 ---
 

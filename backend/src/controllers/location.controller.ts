@@ -1,5 +1,5 @@
 import { asyncHandler } from '../utils/asyncHandler.js';
-import * as service from '../services/category.service.js';
+import * as service from '../services/location.service.js';
 
 export const list = asyncHandler(async (req, res) => {
   res.json(await service.list(req.auth!.householdId));

@@ -69,6 +69,30 @@ dispositivos. Si más adelante se quiere multi-dispositivo, pasar a una tabla
 **`gemini-flash-latest`** para no volver a romper cuando retiren una versión. Para
 listar modelos vigentes: `ai.models.list()`.
 
+### Frontend — Design system ✅
+- [x] Conectado a Figma (archivo `K7eRdKLidqWUAr8hiUvmlC`, 10 pantallas diseñadas).
+- [x] `src/theme/tokens.ts` con los valores **reales** de Figma (colores, 3 familias
+      tipográficas, radios, spacing, alturas, sombras).
+- [x] Fuentes cargadas: Philosopher (wordmark), Outfit (títulos/forms), Inter (UI).
+- [x] 11 componentes base en `src/components/ui/` (Text, Button, Input, SearchBar,
+      Card, Chip, Badge, IconBox, Fab, LocationIcon, Screen).
+- [x] Íconos con `lucide-react-native` (mismo set que el diseño, mapeo 1:1).
+- Verificado en navegador: tokens computados coinciden con Figma (brand #556e5d,
+      botón h56/r16, input h52/r14 borde #d1ddd6, badge Inter_700Bold 12px) y
+      geometría de íconos 16/18/20/24. Typecheck limpio.
+- Muestrario temporal en `src/app/index.tsx` (se reemplaza al construir pantallas).
+
+### Frontend — Pantallas (pendiente)
+- [ ] Cliente API (`src/api/client.ts`) + interceptor JWT + expo-secure-store.
+- [ ] onboarding-welcome · login · register
+- [ ] pantry-home · add-product · shopping-list · ai-recipes · recipe-detail
+- [ ] profile-settings · notifications (requiere endpoint nuevo)
+
+**Gaps diseño ↔ backend detectados:**
+- ✅ resuelto: Category→Location + `productCount` + `icono` + ubicaciones por defecto.
+- [ ] `User.avatarUrl` no existe (el diseño muestra avatar).
+- [ ] Pantalla `notifications` no tiene endpoint (era post-MVP: vencimientos).
+
 ---
 
 ## Post-MVP (backlog priorizado)
