@@ -1,0 +1,85 @@
+import { beforeEach, afterAll, describe, it, expect } from 'vitest';
+import {
+  sequelize,
+  Household,
+  Product,
+  ShoppingListItem,
+  ConsumptionLog,
+} from '../../models/index.js';
+import * as pantry from '../pantry.service.js';
+
+let householdId: number;
+let productId: number;
+
+beforeEach(async () => {
+  await sequelize.sync({ force: true }); // DB limpia por test
+  const h = await Household.create({ nombre: 'Casa test' });
+  householdId = h.id;
+  const p = await Product.create({ householdId, nombre: 'Leche', unidad: 'litro' });
+  productId = p.id;
+});
+
+afterAll(async () => {
+  await sequelize.close();
+});
+
+const autoCount = () =>
+  ShoppingListItem.count({ where: { householdId, origen: 'auto', comprado: false } });
+
+describe('pantry.service — regla de sugerencia automática', () => {
+  it('agregar con stock por encima del mínimo NO sugiere', async () => {
+    await pantry.add(householdId, { productId, cantidad: 5, cantidadMinima: 2 });
+    expect(await autoCount()).toBe(0);
+  });
+
+  it('consumir hasta el mínimo crea la sugerencia auto y registra el consumo', async () => {
+    const item = await pantry.add(householdId, { productId, cantidad: 3, cantidadMinima: 2 });
+    await pantry.adjust(householdId, item.id, -1); // 3 → 2 (<= mínimo)
+    expect(await autoCount()).toBe(1);
+    expect(await ConsumptionLog.count({ where: { householdId } })).toBe(1);
+  });
+
+  it('no duplica la sugerencia si se sigue consumiendo', async () => {
+    const item = await pantry.add(householdId, { productId, cantidad: 3, cantidadMinima: 2 });
+    await pantry.adjust(householdId, item.id, -1); // 2
+    await pantry.adjust(householdId, item.id, -1); // 1
+    expect(await autoCount()).toBe(1);
+  });
+
+  it('reponer por encima del mínimo elimina la sugerencia auto', async () => {
+    // cantidad = mínimo → ya sugiere al agregar
+    const item = await pantry.add(householdId, { productId, cantidad: 2, cantidadMinima: 2 });
+    expect(await autoCount()).toBe(1);
+    await pantry.adjust(householdId, item.id, +5); // 7 > mínimo
+    expect(await autoCount()).toBe(0);
+  });
+
+  it('NUNCA toca los ítems manual', async () => {
+    const item = await pantry.add(householdId, { productId, cantidad: 3, cantidadMinima: 2 });
+    await ShoppingListItem.create({
+      householdId,
+      productId,
+      nombre: 'Leche',
+      cantidad: 1,
+      comprado: false,
+      origen: 'manual',
+    });
+    await pantry.adjust(householdId, item.id, -1); // crea auto
+    expect(await autoCount()).toBe(1);
+    await pantry.adjust(householdId, item.id, +5); // elimina auto
+    expect(await autoCount()).toBe(0);
+    expect(await ShoppingListItem.count({ where: { householdId, origen: 'manual' } })).toBe(1);
+  });
+
+  it('no registra consumo al reponer (delta positivo)', async () => {
+    const item = await pantry.add(householdId, { productId, cantidad: 5, cantidadMinima: 2 });
+    await pantry.adjust(householdId, item.id, +3);
+    expect(await ConsumptionLog.count({ where: { householdId } })).toBe(0);
+  });
+
+  it('el stock nunca baja de 0', async () => {
+    const item = await pantry.add(householdId, { productId, cantidad: 1, cantidadMinima: 0 });
+    const updated = await pantry.adjust(householdId, item.id, -5);
+    expect(updated.cantidad).toBe(0);
+  });
+});

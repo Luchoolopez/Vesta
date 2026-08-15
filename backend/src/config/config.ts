@@ -23,7 +23,7 @@ export const config = {
 
   ai: {
     apiKey: process.env.GEMINI_API_KEY ?? '',
-    model: process.env.GEMINI_MODEL ?? 'gemini-2.0-flash',
+    model: process.env.GEMINI_MODEL ?? 'gemini-flash-latest',
     suggestRateLimit: Number(process.env.AI_SUGGEST_RATE_LIMIT ?? 5),
     suggestRateWindowMin: Number(process.env.AI_SUGGEST_RATE_WINDOW_MIN ?? 60),
   },

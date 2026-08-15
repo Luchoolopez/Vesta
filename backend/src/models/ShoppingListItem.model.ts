@@ -1,0 +1,56 @@
+import {
+  DataTypes,
+  Model,
+  type InferAttributes,
+  type InferCreationAttributes,
+  type CreationOptional,
+  type NonAttribute,
+} from 'sequelize';
+import { sequelize } from '../config/database.js';
+import type { Product } from './Product.model.js';
+
+export type OrigenLista = 'manual' | 'auto' | 'prediccion';
+
+/** Ítem de la lista de compras. Puede venir de un producto o ser texto libre. */
+export class ShoppingListItem extends Model<
+  InferAttributes<ShoppingListItem>,
+  InferCreationAttributes<ShoppingListItem>
+> {
+  declare id: CreationOptional<number>;
+  declare householdId: number;
+  declare productId: CreationOptional<number | null>;
+  declare nombre: string;
+  declare cantidad: CreationOptional<number>;
+  declare comprado: CreationOptional<boolean>;
+  declare origen: CreationOptional<OrigenLista>;
+  declare readonly createdAt: CreationOptional<Date>;
+  declare readonly updatedAt: CreationOptional<Date>;
+
+  declare product?: NonAttribute<Product | null>;
+}
+
+ShoppingListItem.init(
+  {
+    id: { type: DataTypes.INTEGER.UNSIGNED, autoIncrement: true, primaryKey: true },
+    householdId: { type: DataTypes.INTEGER.UNSIGNED, allowNull: false },
+    productId: { type: DataTypes.INTEGER.UNSIGNED, allowNull: true },
+    nombre: { type: DataTypes.STRING(120), allowNull: false },
+    cantidad: {
+      type: DataTypes.DECIMAL(10, 2),
+      allowNull: false,
+      defaultValue: 1,
+      get(): number {
+        return Number(this.getDataValue('cantidad'));
+      },
+    },
+    comprado: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false },
+    origen: {
+      type: DataTypes.ENUM('manual', 'auto', 'prediccion'),
+      allowNull: false,
+      defaultValue: 'manual',
+    },
+    createdAt: DataTypes.DATE,
+    updatedAt: DataTypes.DATE,
+  },
+  { sequelize, tableName: 'shopping_list_items', modelName: 'ShoppingListItem' },
+);

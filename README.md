@@ -109,9 +109,10 @@ npm start                    # escaneás el QR con Expo Go
 
 - [x] **Fase 0** — Setup del monorepo (backend + mobile corriendo) ✅
 - [x] **Fase 1** — Auth (registro/login/refresh con JWT) + hogar ✅
-- [ ] **Fase 2** — CRUD de inventario (despensa) + categorías + paginación/búsqueda
-- [ ] **Fase 3** — Lista de compras + sugerencia automática por mínimo + historial
-- [ ] **Fase 4** — Recetas con IA (Gemini) + manejo de errores + rate limit
+- [x] **Fase 2** — CRUD de inventario (despensa) + categorías + paginación/búsqueda ✅
+- [x] **Fase 3** — Lista de compras + sugerencia automática por mínimo + historial ✅
+- [x] **Fase 4** — Recetas con IA (Gemini) + manejo de errores + rate limit ✅
+- [ ] **Frontend (Expo)** — conectar la app móvil al backend (auth → inventario → lista → recetas)
 - [ ] **Post-MVP** — Escaneo de barras, hogar compartido, predicción, widget (ver `to_do.md`)
 
 ---

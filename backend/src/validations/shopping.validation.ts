@@ -1,0 +1,21 @@
+import { z } from 'zod';
+
+export const addShoppingSchema = z
+  .object({
+    nombre: z.string().trim().min(1).max(120).optional(),
+    productId: z.number().int().positive().nullable().optional(),
+    cantidad: z.number().min(0).default(1),
+  })
+  .refine((d) => !!d.nombre || !!d.productId, {
+    message: 'Se requiere nombre o productId',
+    path: ['nombre'],
+  });
+
+export const updateShoppingSchema = z.object({
+  nombre: z.string().trim().min(1).max(120).optional(),
+  cantidad: z.number().min(0).optional(),
+  comprado: z.boolean().optional(),
+});
+
+export type AddShoppingInput = z.infer<typeof addShoppingSchema>;
+export type UpdateShoppingInput = z.infer<typeof updateShoppingSchema>;

@@ -1,17 +1,30 @@
 import { Sequelize } from 'sequelize';
 import { config, isDev } from './config.js';
 
-/** Instancia única de Sequelize (MySQL). */
-export const sequelize = new Sequelize(config.db.name, config.db.user, config.db.password, {
-  host: config.db.host,
-  port: config.db.port,
-  dialect: 'mysql',
-  logging: isDev ? console.log : false,
-  define: {
-    underscored: true, // columnas snake_case
-    timestamps: true,
-  },
-});
+const isTest = config.env === 'test';
+
+/**
+ * Instancia única de Sequelize.
+ * - dev/prod → MySQL.
+ * - test → SQLite en memoria (rápido y aislado; no toca la DB real).
+ */
+export const sequelize = isTest
+  ? new Sequelize({
+      dialect: 'sqlite',
+      storage: ':memory:',
+      logging: false,
+      define: { underscored: true, timestamps: true },
+    })
+  : new Sequelize(config.db.name, config.db.user, config.db.password, {
+      host: config.db.host,
+      port: config.db.port,
+      dialect: 'mysql',
+      logging: isDev ? console.log : false,
+      define: {
+        underscored: true, // columnas snake_case
+        timestamps: true,
+      },
+    });
 
 export async function connectDatabase(): Promise<boolean> {
   try {

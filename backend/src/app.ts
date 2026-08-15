@@ -1,8 +1,8 @@
 import express from 'express';
 import helmet from 'helmet';
 import cors from 'cors';
-import rateLimit from 'express-rate-limit';
 import { corsOptions } from './config/cors.js';
+import { generalLimiter } from './config/rateLimit.js';
 import apiRouter from './routes/index.js';
 import { errorMiddleware, notFoundMiddleware } from './middlewares/error.middleware.js';
 
@@ -16,14 +16,7 @@ export function createApp() {
   app.use(express.json());
 
   // Rate limit general (hardening). El limiter dedicado de IA va en su ruta (Fase 4).
-  app.use(
-    rateLimit({
-      windowMs: 15 * 60 * 1000,
-      max: 300,
-      standardHeaders: true,
-      legacyHeaders: false,
-    }),
-  );
+  app.use(generalLimiter);
 
   // Rutas
   app.use('/api', apiRouter);

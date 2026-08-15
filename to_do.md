@@ -36,23 +36,38 @@ Cada login/refresh rota el token → invalida sesiones anteriores en otros
 dispositivos. Si más adelante se quiere multi-dispositivo, pasar a una tabla
 `sessions` (N tokens por usuario).
 
-### Fase 2 — Inventario
-- [ ] CRUD categorías, productos, despensa (pantry).
-- [ ] **Paginación + búsqueda** en `GET /api/products` y `/api/pantry` desde el
-      inicio (`page`, `limit`, `search`, `categoryId`, `belowMin`).
+### Fase 2 — Inventario ✅
+- [x] CRUD categorías, productos, despensa (pantry), todo scopeado por hogar.
+- [x] **Paginación + búsqueda** en `GET /api/products` y `/api/pantry`
+      (`page`, `limit`, `search`, `categoryId`, `belowMin`). Respuesta
+      `{ data, page, limit, total, totalPages }`.
+- [x] `POST /api/pantry/:id/adjust` (`delta`) para `+1/−1` — floor en 0.
+- [x] Índices únicos: `(household_id, barcode)` en products, `(household_id,
+      product_id)` en pantry_items.
+- Verificado: smoke test de 29 casos (incluye **aislamiento entre hogares**), 29/29 OK.
 
-### Fase 3 — Lista de compras
-- [ ] Regla de **sugerencia automática** por mínimo (`origen: 'auto'`).
-- [ ] Registrar `ConsumptionLog` en cada descuento.
-- [ ] **Tests de `pantry.service`** (regla auto: crea/no duplica/limpia; manual
-      intacto). ⬅ crítico.
+### Fase 3 — Lista de compras ✅
+- [x] CRUD lista de compras (`/api/shopping`): alta manual o desde producto,
+      marcar comprado, borrar. Pendientes primero.
+- [x] Regla de **sugerencia automática** por mínimo (`origen: 'auto'`), enganchada
+      en `pantry.add/update/adjust`, todo en transacción.
+- [x] Registrar `ConsumptionLog` en cada descuento real (delta negativo).
+- [x] **Tests de `pantry.service`** con SQLite en memoria: 7 casos (crea / no
+      duplica / limpia al reponer / no toca manual / registra consumo / floor 0). ⬅ crítico.
+- Verificado: unit tests 12/12 + smoke test Fase 3 13/13 OK.
+- Infra de test: `NODE_ENV=test` → SQLite en memoria (no toca MySQL real).
 
-### Fase 4 — Recetas con IA
-- [ ] `ai.service` (Gemini) con **JSON estructurado + Zod**.
-- [ ] **Manejo de errores**: retry+backoff, timeout, respuesta inválida, 429,
-      mensajes claros al usuario (nunca recetas fake ante error).
-- [ ] **Rate limit dedicado**: 5 sugerencias/hora por hogar.
-- [ ] **Tests de `recipe.service`** con `ai.service` mockeado.
+### Fase 4 — Recetas con IA ✅
+- [x] `ai.service` (Gemini, SDK `@google/genai`) con **JSON + Zod**, `thinkingBudget: 0`.
+- [x] **Manejo de errores**: timeout 30s, retry+backoff (máx 2), respuesta inválida,
+      503 sin key, mensajes amables (nunca recetas fake ante error).
+- [x] **Rate limit dedicado**: 5 sugerencias/hora por hogar (`config/rateLimit.ts`).
+- [x] **Tests de `recipe.service`** con `ai.service` mockeado (no pega a Gemini real).
+- Verificado end-to-end contra Gemini real: 11/11. Latencia ~8s (thinking off).
+
+**⚠️ Lección de modelo:** `gemini-2.0-flash` fue **retirado** (404). Usamos el alias
+**`gemini-flash-latest`** para no volver a romper cuando retiren una versión. Para
+listar modelos vigentes: `ai.models.list()`.
 
 ---
 

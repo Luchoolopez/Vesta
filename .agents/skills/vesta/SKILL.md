@@ -56,9 +56,11 @@ backend**. Proveedor elegido: **Gemini** (SDK oficial `@google/genai`).
 > **Regla de oro:** la API key de Gemini vive SOLO en el backend. La app nunca la
 > ve ni llama a Google directo.
 
-Modelo por defecto: `gemini-2.0-flash` (config en `GEMINI_MODEL`; barato y rápido,
-ideal para este caso). Verificar el id de modelo vigente en la doc de Gemini
-antes de implementar.
+Modelo por defecto: **`gemini-flash-latest`** (config en `GEMINI_MODEL`). Usamos
+el alias `-latest` a propósito: los ids concretos (ej. `gemini-2.0-flash`,
+`gemini-2.5-flash`) **se retiran** y dan 404 con el tiempo; el alias siempre
+apunta al flash estable vigente. Para listar modelos disponibles con tu key:
+`ai.models.list()` del SDK `@google/genai`.
 
 ### Manejo de errores de la IA (obligatorio, no opcional)
 `ai.service` debe ser defensivo. Casos y respuesta esperada:

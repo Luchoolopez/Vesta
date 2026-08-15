@@ -1,4 +1,5 @@
 import type { NextFunction, Request, Response } from 'express';
+import { ZodError } from 'zod';
 import { AppError } from '../utils/app.error.js';
 import { isDev } from '../config/config.js';
 
@@ -13,6 +14,12 @@ export function errorMiddleware(
       error: err.message,
       ...(err.details ? { details: err.details } : {}),
     });
+    return;
+  }
+
+  // Errores de validación Zod (p. ej. query params parseados en el controller).
+  if (err instanceof ZodError) {
+    res.status(400).json({ error: 'Datos inválidos', details: err.flatten().fieldErrors });
     return;
   }
 
