@@ -4,7 +4,16 @@ Registro vivo de decisiones y pendientes. El diseño detallado vive en los skill
 (`.agents/skills/vesta` y `vesta-mobile`); acá va la priorización.
 
 ## Decisiones tomadas
-- **Proveedor de IA: Google Gemini** (`@google/genai`), modelo `gemini-2.0-flash`.
+- **Expo SDK 54** (no el último). Motivo: Expo dejó de actualizar **Expo Go en el
+  App Store**; la versión de la tienda soporta **SDK 54**, y 55/56/57 no están
+  disponibles. En iPhone, usar SDK 57 obligaba a `eas go`/development build, que
+  requieren **Apple Developer Program (USD 99/año)**. Con SDK 54 se prueba gratis
+  en iPhone con el Expo Go de la tienda.
+  - Al publicar en el App Store habrá que pagar los USD 99 igual; ahí conviene
+    pasar a **development build** y, de paso, subir de SDK.
+  - En Android esta restricción no existe.
+  - Ref: https://expo.dev/changelog/expo-go-and-app-store-may-2026
+- **Proveedor de IA: Google Gemini** (`@google/genai`), modelo `gemini-flash-latest`.
   La key vive solo en el backend.
 - **Data scopeada por `household_id`** desde el día 1 (hogar compartido sin
   migración futura).
@@ -80,7 +89,12 @@ listar modelos vigentes: `ai.models.list()`.
 - Verificado en navegador: tokens computados coinciden con Figma (brand #556e5d,
       botón h56/r16, input h52/r14 borde #d1ddd6, badge Inter_700Bold 12px) y
       geometría de íconos 16/18/20/24. Typecheck limpio.
-- Muestrario temporal en `src/app/index.tsx` (se reemplaza al construir pantallas).
+- Muestrario temporal en `src/app/(tabs)/index.tsx` (se reemplaza al construir pantallas).
+- [x] **Migrado de SDK 57 → SDK 54** para poder probar en iPhone con el Expo Go
+      del App Store (ver "Decisiones tomadas"). El design system se conservó
+      intacto: mismos tokens, mismos 11 componentes, verificado de nuevo en
+      navegador. `expo-doctor` 18/18. Estructura `src/` con alias `@/*` → `./src/*`
+      (`assets/` queda en la raíz porque lo referencia `app.json`).
 
 ### Frontend — Pantallas (pendiente)
 - [ ] Cliente API (`src/api/client.ts`) + interceptor JWT + expo-secure-store.

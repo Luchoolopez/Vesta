@@ -50,7 +50,12 @@ el súper (mirar la lista).
 
 ## 2. Stack de la app
 
-- **Expo** (managed workflow) + **React Native** + **TypeScript**.
+- **Expo SDK 54** (fijado a propósito) + **React Native 0.81** + **TypeScript**.
+  > ⚠️ **No actualizar el SDK a la ligera.** Expo dejó de publicar Expo Go en el
+  > App Store: la versión de la tienda soporta **SDK 54**. Con SDK 55+ en iPhone
+  > hay que pasar por `eas go` o un development build, y ambos exigen **Apple
+  > Developer Program (USD 99/año)**. Subir de SDK recién cuando se pague eso.
+  > Ref: https://expo.dev/changelog/expo-go-and-app-store-may-2026
 - **Expo Router** (navegación file-based, parecido a Next.js → cómodo si venís de
   web). Tabs con el layout `(tabs)`.
 - **TanStack Query (React Query)** para todo el data-fetching contra la API
@@ -71,26 +76,30 @@ el súper (mirar la lista).
 
 ## 3. Estructura de carpetas (`mobile/`)
 
+**Alias:** `@/*` → `./src/*` (definido en `tsconfig.json`). `assets/` queda en la
+raíz del proyecto (lo referencia `app.json`), NO dentro de `src/`.
+
 ```
 mobile/
-  app.json / app.config.ts        # config Expo (nombre, íconos, env pública)
+  app.json                        # config Expo (nombre Vesta, íconos, plugins)
   package.json
-  tsconfig.json
-  app/                            # RUTAS (Expo Router)
-    _layout.tsx                   # root layout (providers: QueryClient, Auth)
-    index.tsx                     # redirige según sesión
-    (auth)/
-      login.tsx
-      register.tsx
-    (tabs)/
-      _layout.tsx                 # bottom tabs (Despensa/Lista/Recetas/Perfil)
-      despensa.tsx
-      lista.tsx
-      recetas.tsx
-      perfil.tsx
-    producto/[id].tsx             # detalle/edición de producto
-    escanear.tsx                  # cámara + escaneo de código de barras
+  tsconfig.json                   # alias @/* → ./src/*
+  assets/                         # imágenes/íconos de la app (fuera de src/)
   src/
+    app/                          # RUTAS (Expo Router)
+      _layout.tsx                 # root layout: carga de fuentes + providers
+      index.tsx                   # redirige según sesión
+      (auth)/
+        login.tsx
+        register.tsx
+      (tabs)/
+        _layout.tsx               # bottom tabs (Despensa/Lista/Recetas/Perfil)
+        despensa.tsx
+        lista.tsx
+        recetas.tsx
+        perfil.tsx
+      producto/[id].tsx           # detalle/edición de producto
+      escanear.tsx                # cámara + escaneo de código de barras
     api/
       client.ts                   # instancia axios/fetch + interceptor JWT
       auth.api.ts                 # login, register, refresh
