@@ -1,0 +1,95 @@
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import type { ReactNode } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import * as authApi from '@/api/auth.api';
+import type { User } from '@/api/auth.api';
+import { setSessionExpiredHandler, tokenStore } from '@/api/client';
+
+interface AuthContextValue {
+  user: User | null;
+  /** true mientras se restaura la sesión guardada al abrir la app. */
+  loading: boolean;
+  signIn: (email: string, password: string) => Promise<void>;
+  signUp: (nombre: string, email: string, password: string) => Promise<void>;
+  signOut: () => Promise<void>;
+}
+
+const AuthContext = createContext<AuthContextValue | null>(null);
+
+export function AuthProvider({ children }: { children: ReactNode }) {
+  const [user, setUser] = useState<User | null>(null);
+  const [loading, setLoading] = useState(true);
+  const queryClient = useQueryClient();
+
+  const clearSession = useCallback(async () => {
+    await tokenStore.clear();
+    setUser(null);
+    queryClient.clear();
+  }, [queryClient]);
+
+  // Restaura la sesión guardada al abrir la app.
+  useEffect(() => {
+    let cancelled = false;
+
+    (async () => {
+      try {
+        const tokens = await tokenStore.load();
+        if (!tokens) return;
+        // Valida el token contra el backend y trae el usuario actual.
+        const current = await authApi.me();
+        if (!cancelled) setUser(current);
+      } catch {
+        if (!cancelled) await clearSession();
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [clearSession]);
+
+  // Si el cliente HTTP no puede refrescar, cerramos sesión.
+  useEffect(() => {
+    setSessionExpiredHandler(() => {
+      void clearSession();
+    });
+  }, [clearSession]);
+
+  const persist = useCallback(async (res: authApi.AuthResponse) => {
+    await tokenStore.save({ accessToken: res.accessToken, refreshToken: res.refreshToken });
+    setUser(res.user);
+  }, []);
+
+  const signIn = useCallback(
+    async (email: string, password: string) => {
+      await persist(await authApi.login(email, password));
+    },
+    [persist],
+  );
+
+  const signUp = useCallback(
+    async (nombre: string, email: string, password: string) => {
+      await persist(await authApi.register(nombre, email, password));
+    },
+    [persist],
+  );
+
+  const signOut = useCallback(async () => {
+    await clearSession();
+  }, [clearSession]);
+
+  const value = useMemo(
+    () => ({ user, loading, signIn, signUp, signOut }),
+    [user, loading, signIn, signUp, signOut],
+  );
+
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+}
+
+export function useAuth(): AuthContextValue {
+  const ctx = useContext(AuthContext);
+  if (!ctx) throw new Error('useAuth debe usarse dentro de <AuthProvider>');
+  return ctx;
+}

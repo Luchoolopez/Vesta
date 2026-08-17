@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
+import { router } from 'expo-router';
 import {
   Badge,
   Button,
@@ -13,6 +14,7 @@ import {
   SearchBar,
   Text,
 } from '@/components/ui';
+import { useAuth } from '@/context/AuthContext';
 import { colors, spacing } from '@/theme';
 
 const UBICACIONES = [
@@ -31,6 +33,12 @@ const UBICACIONES = [
  */
 export default function DesignSystemShowcase() {
   const [selected, setSelected] = useState('fridge');
+  const { user, signOut } = useAuth();
+
+  const onSignOut = async () => {
+    await signOut();
+    router.replace('/(auth)/onboarding');
+  };
 
   return (
     <Screen edges={['top']}>
@@ -43,6 +51,12 @@ export default function DesignSystemShowcase() {
           <Text variant="wordmark">vesta</Text>
           <Text variant="subtitle">Tu despensa, inteligente</Text>
         </View>
+
+        <Section title="Sesión">
+          <Text variant="caption">Hola, {user?.nombre ?? 'invitado'}</Text>
+          <Text variant="body">{user?.email ?? '—'}</Text>
+          <Button title="Cerrar sesión" variant="secondary" onPress={onSignOut} />
+        </Section>
 
         <Section title="Tipografía">
           <Text variant="title">Tu despensa</Text>

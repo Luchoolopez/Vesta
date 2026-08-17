@@ -113,3 +113,10 @@ export async function refresh(refreshToken: string) {
 
   return { user: toPublic(user), ...tokens };
 }
+
+/** Datos del usuario autenticado (para restaurar la sesión en la app). */
+export async function me(userId: number) {
+  const user = await User.findByPk(userId);
+  if (!user) throw AppError.unauthorized('Usuario no encontrado');
+  return toPublic(user);
+}

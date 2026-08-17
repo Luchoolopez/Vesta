@@ -298,9 +298,10 @@ compartido" ya funciona desde el día 1 sin migración dolorosa después.
 ## Endpoints (REST, bajo `/api`, JWT salvo auth)
 
 ```
-POST   /api/auth/register              (crea usuario + hogar personal)
+POST   /api/auth/register              (crea usuario + hogar + 6 ubicaciones)
 POST   /api/auth/login
 POST   /api/auth/refresh
+GET    /api/auth/me                    usuario autenticado (restaurar sesión)
 
 GET    /api/household                  datos del hogar + miembros
 POST   /api/household/invite           invitar/compartir (código o email)

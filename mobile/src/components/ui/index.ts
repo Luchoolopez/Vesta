@@ -12,6 +12,8 @@ export { Chip } from './Chip';
 export type { ChipProps } from './Chip';
 export { Badge } from './Badge';
 export type { BadgeProps } from './Badge';
+export { Checkbox } from './Checkbox';
+export type { CheckboxProps } from './Checkbox';
 export { IconBox } from './IconBox';
 export type { IconBoxProps } from './IconBox';
 export { Fab } from './Fab';

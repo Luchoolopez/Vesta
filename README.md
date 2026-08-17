@@ -81,26 +81,67 @@ Vesta/
 
 ---
 
-## 🚀 Puesta en marcha (se completa cuando exista el código)
+## 🚀 Puesta en marcha
 
 ### Requisitos
-- Node.js 20+
-- MySQL 8+ (local o vía `docker-compose`)
-- App **Expo Go** en tu celular (Android/iOS) para probar
+- **Docker Desktop** (corriendo)
+- App **Expo Go** en tu celular — ⚠️ el proyecto está fijado a **Expo SDK 54**
+  porque es el que soporta el Expo Go del App Store (ver `to_do.md`)
+- Node.js 20+ solo si querés correr algo fuera de Docker
 
-### Backend
+### Todo junto con Docker (recomendado)
+
 ```bash
-cd backend
-npm install
-cp ../.env.example .env      # completá credenciales de MySQL y GEMINI_API_KEY
-npm run dev                  # API en http://localhost:3000
+cp .env.example .env
 ```
 
-### Mobile
+Editá `.env` y poné tu **IP de red local** en `HOST_LAN_IP` (con `ipconfig` →
+"Dirección IPv4" del Wi-Fi). Después completá `backend/.env` con tus secretos
+(`cp backend/.env.example backend/.env` y agregá tu `GEMINI_API_KEY`). Y arrancá:
+
 ```bash
-cd mobile
-npm install
-npm start                    # escaneás el QR con Expo Go
+docker compose up -d --build
+```
+
+Levanta los tres servicios:
+
+| Servicio | Contenedor | Puerto |
+|----------|-----------|--------|
+| MySQL | `vesta-mysql` | 3306 |
+| API | `vesta-backend` | 3000 |
+| App (Metro/Expo) | `vesta-mobile` | 8081 |
+
+Para ver el QR y escanearlo con Expo Go:
+
+```bash
+docker compose logs -f mobile
+```
+
+Otros comandos útiles:
+
+```bash
+docker compose logs -f backend
+```
+```bash
+docker compose down
+```
+
+> **Por qué la app usa `HOST_LAN_IP` y no `backend`:** a diferencia de un
+> frontend web (que corre en el navegador de la compu y puede hablar con
+> `backend:3000` dentro de la red de Docker), acá la app corre en el **celular**,
+> que está fuera de Docker. Por eso tanto la API como Metro se exponen por la IP
+> de la compu en la LAN. Si cambiás de red Wi-Fi, actualizá `HOST_LAN_IP`.
+
+### Sin Docker (alternativa)
+
+Si el hot reload dentro del contenedor te da problemas (el file watching sobre
+volúmenes de Windows puede fallar), corré la app nativa y dejá el resto en Docker:
+
+```bash
+docker compose up -d db backend
+```
+```bash
+cd mobile && npx expo start
 ```
 
 ---
@@ -112,7 +153,8 @@ npm start                    # escaneás el QR con Expo Go
 - [x] **Fase 2** — CRUD de inventario (despensa) + categorías + paginación/búsqueda ✅
 - [x] **Fase 3** — Lista de compras + sugerencia automática por mínimo + historial ✅
 - [x] **Fase 4** — Recetas con IA (Gemini) + manejo de errores + rate limit ✅
-- [ ] **Frontend (Expo)** — conectar la app móvil al backend (auth → inventario → lista → recetas)
+- [x] **Frontend — Auth** ✅ design system + onboarding/login/registro conectados al backend
+- [ ] **Frontend — Pantallas** — despensa → lista → recetas
 - [ ] **Post-MVP** — Escaneo de barras, hogar compartido, predicción, widget (ver `to_do.md`)
 
 ---

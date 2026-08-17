@@ -96,9 +96,22 @@ listar modelos vigentes: `ai.models.list()`.
       navegador. `expo-doctor` 18/18. Estructura `src/` con alias `@/*` → `./src/*`
       (`assets/` queda en la raíz porque lo referencia `app.json`).
 
+### Frontend — Auth ✅
+- [x] Cliente API (`src/api/client.ts`): JWT automático, **refresh transparente**
+      ante 401 (con deduplicación de refresh concurrentes) y logout si el refresh
+      falla. Tokens en `expo-secure-store` (localStorage solo en la vista web).
+- [x] `AuthContext` (signIn/signUp/signOut) + restauración de sesión al abrir.
+- [x] `GET /api/auth/me` **agregado al backend** — faltaba: la app no tenía cómo
+      saber quién era el usuario logueado al restaurar la sesión.
+- [x] Pantallas **onboarding · login · register** fieles al diseño, con
+      `PantryIllustration` (frascos dibujados con Views), `AuthHeader` y `Checkbox`.
+- [x] Redirect por sesión en `src/app/index.tsx`; grupo de rutas `(auth)`.
+- Verificado end-to-end en navegador contra MySQL real: registro → crea usuario
+  `owner` + hogar + 6 ubicaciones → logout → login → **sesión persiste al
+  recargar**. Sin errores de consola. Backend: 8/8 checks de `/auth/me` y
+  manejo de credenciales inválidas. Unit tests 15/15. Typecheck limpio.
+
 ### Frontend — Pantallas (pendiente)
-- [ ] Cliente API (`src/api/client.ts`) + interceptor JWT + expo-secure-store.
-- [ ] onboarding-welcome · login · register
 - [ ] pantry-home · add-product · shopping-list · ai-recipes · recipe-detail
 - [ ] profile-settings · notifications (requiere endpoint nuevo)
 

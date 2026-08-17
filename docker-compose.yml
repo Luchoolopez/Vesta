@@ -1,8 +1,7 @@
 services:
-  mysql:
+  db:
     image: mysql:8.4
     container_name: vesta-mysql
-    restart: unless-stopped
     environment:
       MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-rootpass}
       MYSQL_DATABASE: ${MYSQL_DATABASE:-vesta}
@@ -11,13 +10,84 @@ services:
     ports:
       - '3306:3306'
     volumes:
-      - vesta_mysql_data:/var/lib/mysql
+      - db_data:/var/lib/mysql
+      # Corre db/init-01.sql (y siguientes) solo en la primera inicialización.
       - ./db:/docker-entrypoint-initdb.d:ro
     healthcheck:
-      test: ['CMD', 'mysqladmin', 'ping', '-h', 'localhost', '-p${MYSQL_ROOT_PASSWORD:-rootpass}']
+      test:
+        ['CMD', 'mysqladmin', 'ping', '-h', 'localhost', '-u', 'root', '-p${MYSQL_ROOT_PASSWORD:-rootpass}']
       interval: 10s
       timeout: 5s
-      retries: 5
+      retries: 10
+    restart: unless-stopped
+    networks:
+      - app-network
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: vesta-backend
+    # Los secretos (JWT_SECRET, GEMINI_API_KEY) salen de backend/.env; así no se
+    # duplican en el repo. Lo de abajo pisa lo que haga falta para correr en docker.
+    env_file:
+      - ./backend/.env
+    environment:
+      - NODE_ENV=development
+      - BACKEND_PORT=3000
+      # Dentro de la red de docker la base se llama "db", no "localhost".
+      - DB_HOST=db
+      - DB_PORT=3306
+      - DB_NAME=${MYSQL_DATABASE:-vesta}
+      - DB_USER=${MYSQL_USER:-vesta_user}
+      - DB_PASSWORD=${MYSQL_PASSWORD:-vesta_password}
+      # En dev la app llega desde el celular por la LAN: permitimos cualquier origen.
+      - CLIENT_URL=*
+      - CI=true
+    ports:
+      - '3000:3000'
+    volumes:
+      - ./backend:/app
+      - /app/node_modules
+    command: sh -c "npm install && npx tsx watch src/server.ts"
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+    networks:
+      - app-network
+
+  mobile:
+    build:
+      context: ./mobile
+      dockerfile: Dockerfile
+    container_name: vesta-mobile
+    environment:
+      - NODE_ENV=development
+      # El celular NO está en la red de docker: se conecta por la IP de la compu.
+      # Por eso ambas URLs usan HOST_LAN_IP y no "backend".
+      - EXPO_PUBLIC_API_URL=http://${HOST_LAN_IP}:3000/api
+      - REACT_NATIVE_PACKAGER_HOSTNAME=${HOST_LAN_IP}
+      # OJO: acá NO va CI=true. En Expo desactiva el watch mode y perdés el
+      # hot reload (a diferencia de Vite, donde solo evita prompts).
+      # Metro necesita polling para ver los cambios en volúmenes de Windows.
+      - WATCHMAN_DISABLE=1
+      - CHOKIDAR_USEPOLLING=true
+    ports:
+      - '8081:8081'
+    volumes:
+      - ./mobile:/app
+      - /app/node_modules
+    command: sh -c "npm install && npx expo start --host lan"
+    depends_on:
+      - backend
+    restart: unless-stopped
+    networks:
+      - app-network
 
 volumes:
-  vesta_mysql_data:
+  db_data:
+
+networks:
+  app-network:
+    driver: bridge

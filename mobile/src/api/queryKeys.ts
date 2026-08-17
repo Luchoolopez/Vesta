@@ -1,0 +1,9 @@
+/** Keys centralizadas de React Query, para invalidar sin adivinar strings. */
+export const queryKeys = {
+  household: ['household'] as const,
+  locations: ['locations'] as const,
+  products: (filters?: Record<string, unknown>) => ['products', filters ?? {}] as const,
+  pantry: (filters?: Record<string, unknown>) => ['pantry', filters ?? {}] as const,
+  shopping: ['shopping'] as const,
+  recipes: ['recipes'] as const,
+};

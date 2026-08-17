@@ -19,6 +19,8 @@ export const colors = {
   brand: '#556e5d',
   /** Verde muy claro: fondo de ilustraciones decorativas. */
   brandSoft: '#edf2ee',
+  /** Verde apenas más oscuro que brandSoft: estante de la ilustración. */
+  brandSofter: '#e1ebe4',
   /** Verde grisáceo claro: bordes de campos de formulario. */
   brandBorder: '#d1ddd6',
   /** Terracota de acento (ilustraciones, alertas suaves). */
@@ -66,7 +68,12 @@ export const fontSizes = {
   base: 15,
   md: 16,
   title: 24,
+  /** Título del onboarding. */
+  hero: 28,
+  /** Wordmark en login/registro. */
   wordmark: 64,
+  /** Wordmark en el onboarding (más grande). */
+  wordmarkLg: 96,
 } as const;
 
 /** Escala de espaciado (múltiplos de 2/4 usados en el diseño). */
@@ -87,13 +94,17 @@ export const spacing = {
 
 /** Radios de borde. */
 export const radii = {
+  xs: 4,
   sm: 6,
   md: 8,
   lg: 10,
+  xl: 12,
   input: 14,
   card: 14,
   button: 16,
   illustration: 20,
+  /** Ilustración grande del onboarding. */
+  illustrationLg: 24,
   fab: 28,
   screen: 32,
   /** Píldora (chips y badges). */
