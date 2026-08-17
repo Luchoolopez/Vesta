@@ -135,7 +135,20 @@ hooks/componentes críticos). No bloquea el MVP.
 - **Open Food Facts** (API pública) — lookup de productos por código de barras
   (nombre, categoría, imagen, info nutricional). Se consulta **desde el backend**
   (`product.service` / `barcode.service`), cacheando resultados en `products`.
-- MySQL (local o `docker-compose`). No hace falta object storage para el MVP.
+- MySQL. No hace falta object storage para el MVP.
+
+### Docker (los 3 servicios)
+`docker compose up -d --build` levanta `db` (MySQL) + `backend` + `mobile`
+(Metro/Expo), con el mismo patrón que AR-restaurante: un Dockerfile por servicio,
+bind mount del código + volumen anónimo para `node_modules`, y red bridge común.
+Los secretos del backend salen de `backend/.env` vía `env_file`.
+
+> ⚠️ **Particularidades del servicio `mobile`** (no aplican a un front web):
+> - La app corre en el **celular**, fuera de la red de Docker → no puede resolver
+>   `backend`. Por eso `EXPO_PUBLIC_API_URL` y `REACT_NATIVE_PACKAGER_HOSTNAME`
+>   apuntan a `HOST_LAN_IP` (la IP de la compu en la LAN).
+> - **No poner `CI=true`**: en Expo desactiva el watch mode y perdés el hot
+>   reload (en Vite solo evita prompts interactivos).
 
 > **Decisión de stack:** stack base MySQL/Sequelize/Express-TS + Expo/RN. No hace
 > falta otro lenguaje ni servicios pagos extra para el MVP (Gemini y Open Food
@@ -243,7 +256,8 @@ Vesta/
   db/
     init-01.sql          # schema (CREATE TABLE)
     init-02-seed.sql     # datos de ejemplo (hogar demo, productos)
-  docker-compose.yml     # MySQL (+ opcional backend)
+  docker-compose.yml     # db + backend + mobile (los tres servicios)
+  .env                   # vars de compose (MySQL + HOST_LAN_IP)
   to_do.md               # backlog priorizado
   .agents/
     skills/

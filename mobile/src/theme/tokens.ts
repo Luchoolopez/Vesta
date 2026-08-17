@@ -127,25 +127,21 @@ export const sizes = {
 } as const;
 
 /**
- * Sombras. iOS usa shadow*, Android usa elevation — se declaran juntas para
- * que el componente funcione en ambas plataformas.
+ * Sombras, con los valores exactos del diseño.
+ *
+ * Se usa `boxShadow` (RN 0.76+, sintaxis tipo CSS) en vez de las props
+ * `shadow*`, que quedaron deprecadas en React Native 0.81 y tiran warning.
+ * Con la New Architecture activada (`newArchEnabled` en app.json) funciona
+ * tanto en iOS como en Android, así que tampoco hace falta `elevation`.
  */
 export const shadows = {
-  /** FAB: 0px 8px 8px rgba(85,110,93,0.25). */
+  /** FAB. */
   fab: {
-    shadowColor: colors.brand,
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.25,
-    shadowRadius: 8,
-    elevation: 6,
+    boxShadow: '0px 8px 8px rgba(85, 110, 93, 0.25)',
   },
-  /** Botón primario: 0px 8px 8px rgba(85,110,93,0.13). */
+  /** Botón primario. */
   button: {
-    shadowColor: colors.brand,
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.13,
-    shadowRadius: 8,
-    elevation: 3,
+    boxShadow: '0px 8px 8px rgba(85, 110, 93, 0.13)',
   },
 } as const;
 

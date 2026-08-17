@@ -111,6 +111,27 @@ listar modelos vigentes: `ai.models.list()`.
   recargar**. Sin errores de consola. Backend: 8/8 checks de `/auth/me` y
   manejo de credenciales inválidas. Unit tests 15/15. Typecheck limpio.
 
+### Infra — Docker completo ✅
+- [x] `docker compose up -d --build` levanta **db + backend + mobile**, con el
+      mismo patrón que AR-restaurante (Dockerfile por servicio, bind mount del
+      código + volumen anónimo para `node_modules`, red bridge compartida).
+- [x] Secretos del backend vía `env_file: ./backend/.env` (no se duplican en el
+      repo); compose solo pisa `DB_HOST=db` y demás config de red.
+- [x] `HOST_LAN_IP` en el `.env` de la raíz.
+- Verificado: 5/5 checks contra el stack dockerizado (API, `db:up`, registro,
+  `/auth/me`, ubicaciones por defecto) + la app renderiza desde el Metro del
+  contenedor y el manifest anuncia `192.168.1.100:8081`.
+
+**Dos diferencias con AR-restaurante (por ser app móvil, no web):**
+1. La app corre en el **celular**, fuera de la red de Docker → no puede usar
+   `backend:3000`. Por eso `EXPO_PUBLIC_API_URL` y
+   `REACT_NATIVE_PACKAGER_HOSTNAME` usan `HOST_LAN_IP`. (En AR-restaurante el
+   front corre en el navegador del host y Vite proxea a `backend:3000`.)
+2. **`CI=true` NO va en el servicio mobile**: en Expo desactiva el watch mode y
+   perdés el hot reload (en Vite solo evita prompts interactivos).
+
+- [x] Sombras migradas de `shadow*` (deprecadas en RN 0.81) a `boxShadow`.
+
 ### Frontend — Pantallas (pendiente)
 - [ ] pantry-home · add-product · shopping-list · ai-recipes · recipe-detail
 - [ ] profile-settings · notifications (requiere endpoint nuevo)
