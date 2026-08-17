@@ -1,8 +1,9 @@
 import { useState } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 import { AuthHeader } from '@/components/AuthHeader';
-import { Button, Checkbox, Input, Screen, Text } from '@/components/ui';
+import { FormScreen } from '@/components/FormScreen';
+import { Button, Checkbox, Input, Text } from '@/components/ui';
 import { useAuth } from '@/context/AuthContext';
 import { ApiError } from '@/api/client';
 import { colors, fonts, fontSizes, spacing } from '@/theme';
@@ -38,96 +39,73 @@ export default function Register() {
     !nombre.trim() || !email.trim() || password.length < MIN_PASSWORD || !terms;
 
   return (
-    <Screen>
-      <KeyboardAvoidingView
-        style={styles.flex}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      >
-        <ScrollView
-          contentContainerStyle={styles.content}
-          keyboardShouldPersistTaps="handled"
-          showsVerticalScrollIndicator={false}
+    <FormScreen>
+      <AuthHeader subtitle="Crea tu cuenta en segundos" />
+
+      <View style={styles.form}>
+        <View style={styles.inputs}>
+          <Input
+            label="Nombre completo"
+            placeholder="Juan Pérez"
+            value={nombre}
+            onChangeText={setNombre}
+            autoComplete="name"
+            textContentType="name"
+          />
+          <Input
+            label="Correo electrónico"
+            placeholder="ejemplo@correo.com"
+            value={email}
+            onChangeText={setEmail}
+            autoCapitalize="none"
+            autoComplete="email"
+            keyboardType="email-address"
+            textContentType="emailAddress"
+          />
+          <Input
+            label="Contraseña"
+            placeholder="••••••••"
+            value={password}
+            onChangeText={setPassword}
+            secureToggle
+            autoCapitalize="none"
+            textContentType="newPassword"
+            error={passwordTooShort ? `Mínimo ${MIN_PASSWORD} caracteres` : undefined}
+          />
+        </View>
+
+        <Checkbox
+          checked={terms}
+          onChange={setTerms}
+          accessibilityLabel="Acepto los Términos de Servicio y Privacidad"
         >
-          <AuthHeader subtitle="Crea tu cuenta en segundos" />
+          <Text style={styles.terms}>Acepto los Términos de Servicio y Privacidad.</Text>
+        </Checkbox>
 
-          <View style={styles.form}>
-            <View style={styles.inputs}>
-              <Input
-                label="Nombre completo"
-                placeholder="Juan Pérez"
-                value={nombre}
-                onChangeText={setNombre}
-                autoComplete="name"
-                textContentType="name"
-              />
-              <Input
-                label="Correo electrónico"
-                placeholder="ejemplo@correo.com"
-                value={email}
-                onChangeText={setEmail}
-                autoCapitalize="none"
-                autoComplete="email"
-                keyboardType="email-address"
-                textContentType="emailAddress"
-              />
-              <Input
-                label="Contraseña"
-                placeholder="••••••••"
-                value={password}
-                onChangeText={setPassword}
-                secureToggle
-                autoCapitalize="none"
-                textContentType="newPassword"
-                error={passwordTooShort ? `Mínimo ${MIN_PASSWORD} caracteres` : undefined}
-              />
-            </View>
+        {error ? (
+          <Text variant="caption" color={colors.accent}>
+            {error}
+          </Text>
+        ) : null}
 
-            <Checkbox
-              checked={terms}
-              onChange={setTerms}
-              accessibilityLabel="Acepto los Términos de Servicio y Privacidad"
-            >
-              <Text style={styles.terms}>Acepto los Términos de Servicio y Privacidad.</Text>
-            </Checkbox>
+        <View style={styles.cta}>
+          <Button title="Crear cuenta" onPress={onSubmit} loading={loading} disabled={disabled} />
 
-            {error ? (
-              <Text variant="caption" color={colors.accent}>
-                {error}
-              </Text>
-            ) : null}
-
-            <View style={styles.cta}>
-              <Button
-                title="Crear cuenta"
-                onPress={onSubmit}
-                loading={loading}
-                disabled={disabled}
-              />
-
-              <Pressable
-                accessibilityRole="link"
-                onPress={() => router.replace('/(auth)/login')}
-                style={styles.linkRow}
-              >
-                <Text variant="caption">¿Ya tienes cuenta? </Text>
-                <Text style={styles.link}>Inicia sesión</Text>
-              </Pressable>
-            </View>
-          </View>
-        </ScrollView>
-      </KeyboardAvoidingView>
-    </Screen>
+          <Pressable
+            accessibilityRole="link"
+            onPress={() => router.replace('/(auth)/login')}
+            style={styles.linkRow}
+          >
+            <Text variant="caption">¿Ya tienes cuenta? </Text>
+            <Text style={styles.link}>Inicia sesión</Text>
+          </Pressable>
+        </View>
+      </View>
+    </FormScreen>
   );
 }
 
 const styles = StyleSheet.create({
-  flex: { flex: 1 },
-  content: {
-    flexGrow: 1,
-    justifyContent: 'space-between',
-    paddingHorizontal: spacing['5xl'],
-    paddingBottom: spacing['5xl'],
-  },
   form: {
     gap: spacing['3xl'],
   },

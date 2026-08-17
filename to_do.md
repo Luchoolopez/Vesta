@@ -131,6 +131,13 @@ listar modelos vigentes: `ai.models.list()`.
    perdés el hot reload (en Vite solo evita prompts interactivos).
 
 - [x] Sombras migradas de `shadow*` (deprecadas en RN 0.81) a `boxShadow`.
+- [x] **Teclado suave + campo enfocado visible** (`FormScreen`): reemplaza a
+      `KeyboardAvoidingView` (que cambiaba el padding y hacía saltar el layout)
+      por `automaticallyAdjustKeyboardInsets` (curva nativa, sin reflow) **más**
+      auto-scroll al input enfocado vía el contexto `keyboard-scroll`.
+      Las dos piezas son necesarias: solo con insets el teclado tapaba los
+      campos. Sin dependencias nuevas: se descartó
+      `react-native-keyboard-controller` porque no viene en Expo Go.
 
 ### Frontend — Pantallas (pendiente)
 - [ ] pantry-home · add-product · shopping-list · ai-recipes · recipe-detail

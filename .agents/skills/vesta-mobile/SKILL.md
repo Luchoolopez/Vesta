@@ -189,6 +189,26 @@ Ya implementados y verificados contra el diseño:
 | `Fab` | botón flotante verde con `+` |
 | `LocationIcon` | mapea `location.icono` del backend → ícono Lucide |
 | `Screen` | contenedor con safe area y fondo de app |
+| `FormScreen` | pantalla de formulario con **manejo suave del teclado** |
+
+**Teclado:** usar `FormScreen` en cualquier pantalla con inputs. Resuelve dos
+cosas que hay que tener juntas:
+
+1. **Transición fluida** — `automaticallyAdjustKeyboardInsets` del ScrollView
+   anima los *insets* con la curva nativa del teclado, sin recalcular el layout.
+   **No** usar `KeyboardAvoidingView`: empuja cambiando el padding, lo que
+   reacomoda el layout y se ve un salto brusco (peor con `space-between`).
+2. **Campo enfocado visible** — los insets por sí solos no scrollean, así que el
+   teclado terminaba tapando los inputs. Cada `Input` avisa por el contexto
+   `keyboard-scroll` cuando toma foco y `FormScreen` scrollea lo justo si hace
+   falta. **Las dos piezas van juntas**: con una sola, la UX queda peor.
+
+Suma `keyboardDismissMode="interactive"` (cerrar arrastrando). En Android
+alcanza con el `adjustResize` del sistema.
+
+> Se evaluó `react-native-keyboard-controller` (lo recomienda Expo para casos
+> complejos) pero **no viene en Expo Go**, y necesitaríamos un development build
+> (USD 99/año en iPhone). Para estos formularios la solución nativa alcanza.
 
 **Íconos:** `lucide-react-native`. El diseño está hecho con el set de Lucide, así
 que los nombres mapean 1:1 (`refrigerator`, `shelving-unit`, `snowflake`, `leaf`,

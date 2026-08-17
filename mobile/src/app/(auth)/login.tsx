@@ -1,8 +1,9 @@
 import { useState } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 import { AuthHeader } from '@/components/AuthHeader';
-import { Button, Input, Screen, Text } from '@/components/ui';
+import { FormScreen } from '@/components/FormScreen';
+import { Button, Input, Text } from '@/components/ui';
 import { useAuth } from '@/context/AuthContext';
 import { ApiError } from '@/api/client';
 import { colors, fonts, fontSizes, spacing } from '@/theme';
@@ -30,77 +31,54 @@ export default function Login() {
   const disabled = !email.trim() || !password;
 
   return (
-    <Screen>
-      <KeyboardAvoidingView
-        style={styles.flex}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      >
-        <ScrollView
-          contentContainerStyle={styles.content}
-          keyboardShouldPersistTaps="handled"
-          showsVerticalScrollIndicator={false}
-        >
-          <AuthHeader subtitle="Tu despensa, inteligente" />
+    <FormScreen>
+      <AuthHeader subtitle="Tu despensa, inteligente" />
 
-          <View style={styles.form}>
-            <Input
-              label="Correo electrónico"
-              placeholder="hola@vesta.app"
-              value={email}
-              onChangeText={setEmail}
-              autoCapitalize="none"
-              autoComplete="email"
-              keyboardType="email-address"
-              textContentType="emailAddress"
-            />
-            <Input
-              label="Contraseña"
-              placeholder="••••••••"
-              value={password}
-              onChangeText={setPassword}
-              secureToggle
-              autoCapitalize="none"
-              textContentType="password"
-            />
+      <View style={styles.form}>
+        <Input
+          label="Correo electrónico"
+          placeholder="hola@vesta.app"
+          value={email}
+          onChangeText={setEmail}
+          autoCapitalize="none"
+          autoComplete="email"
+          keyboardType="email-address"
+          textContentType="emailAddress"
+        />
+        <Input
+          label="Contraseña"
+          placeholder="••••••••"
+          value={password}
+          onChangeText={setPassword}
+          secureToggle
+          autoCapitalize="none"
+          textContentType="password"
+        />
 
-            {error ? (
-              <Text variant="caption" color={colors.accent}>
-                {error}
-              </Text>
-            ) : null}
+        {error ? (
+          <Text variant="caption" color={colors.accent}>
+            {error}
+          </Text>
+        ) : null}
 
-            <View style={styles.cta}>
-              <Button
-                title="Iniciar sesión"
-                onPress={onSubmit}
-                loading={loading}
-                disabled={disabled}
-              />
+        <View style={styles.cta}>
+          <Button title="Iniciar sesión" onPress={onSubmit} loading={loading} disabled={disabled} />
 
-              <Pressable
-                accessibilityRole="link"
-                onPress={() => router.replace('/(auth)/register')}
-                style={styles.linkRow}
-              >
-                <Text variant="caption">¿No tienes cuenta? </Text>
-                <Text style={styles.link}>Regístrate</Text>
-              </Pressable>
-            </View>
-          </View>
-        </ScrollView>
-      </KeyboardAvoidingView>
-    </Screen>
+          <Pressable
+            accessibilityRole="link"
+            onPress={() => router.replace('/(auth)/register')}
+            style={styles.linkRow}
+          >
+            <Text variant="caption">¿No tienes cuenta? </Text>
+            <Text style={styles.link}>Regístrate</Text>
+          </Pressable>
+        </View>
+      </View>
+    </FormScreen>
   );
 }
 
 const styles = StyleSheet.create({
-  flex: { flex: 1 },
-  content: {
-    flexGrow: 1,
-    justifyContent: 'space-between',
-    paddingHorizontal: spacing['5xl'],
-    paddingBottom: spacing['5xl'],
-  },
   form: {
     gap: spacing['3xl'],
   },
