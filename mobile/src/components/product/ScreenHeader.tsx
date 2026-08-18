@@ -1,7 +1,7 @@
 import { Pressable, StyleSheet, View } from 'react-native';
 import { ArrowLeft } from 'lucide-react-native';
 import { Text } from '@/components/ui';
-import { colors, fonts, sizes, spacing } from '@/theme';
+import { colors, fonts, fontSizes, sizes, spacing } from '@/theme';
 
 /** Encabezado con back y título centrado (pantallas de detalle/alta). */
 export function ScreenHeader({ title, onBack }: { title: string; onBack: () => void }) {
@@ -42,7 +42,7 @@ const styles = StyleSheet.create({
   },
   title: {
     fontFamily: fonts.headingBold,
-    fontSize: 18,
+    fontSize: fontSizes.lg,
     color: colors.text,
   },
 });

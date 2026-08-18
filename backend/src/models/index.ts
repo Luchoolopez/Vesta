@@ -40,6 +40,12 @@ Product.hasMany(ShoppingListItem, {
   onDelete: 'SET NULL',
 });
 ShoppingListItem.belongsTo(Product, { foreignKey: 'productId', as: 'product' });
+Location.hasMany(ShoppingListItem, {
+  foreignKey: 'locationId',
+  as: 'shoppingItems',
+  onDelete: 'SET NULL',
+});
+ShoppingListItem.belongsTo(Location, { foreignKey: 'locationId', as: 'location' });
 
 Household.hasMany(ConsumptionLog, {
   foreignKey: 'householdId',

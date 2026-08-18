@@ -19,6 +19,11 @@ export class ShoppingListItem extends Model<
   declare id: CreationOptional<number>;
   declare householdId: number;
   declare productId: CreationOptional<number | null>;
+  /**
+   * Ubicación del ítem cuando se carga a mano (sin producto detrás). Si el ítem
+   * viene de un producto, la ubicación se toma de ese producto.
+   */
+  declare locationId: CreationOptional<number | null>;
   declare nombre: string;
   declare cantidad: CreationOptional<number>;
   declare comprado: CreationOptional<boolean>;
@@ -34,6 +39,7 @@ ShoppingListItem.init(
     id: { type: DataTypes.INTEGER.UNSIGNED, autoIncrement: true, primaryKey: true },
     householdId: { type: DataTypes.INTEGER.UNSIGNED, allowNull: false },
     productId: { type: DataTypes.INTEGER.UNSIGNED, allowNull: true },
+    locationId: { type: DataTypes.INTEGER.UNSIGNED, allowNull: true },
     nombre: { type: DataTypes.STRING(120), allowNull: false },
     cantidad: {
       type: DataTypes.DECIMAL(10, 2),

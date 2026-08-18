@@ -67,6 +67,8 @@ export const fontSizes = {
   sm: 14,
   base: 15,
   md: 16,
+  /** Títulos de pantallas de detalle y de hojas inferiores. */
+  lg: 18,
   title: 24,
   /** Título del onboarding. */
   hero: 28,

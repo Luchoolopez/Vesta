@@ -4,6 +4,7 @@ export const addShoppingSchema = z
   .object({
     nombre: z.string().trim().min(1).max(120).optional(),
     productId: z.number().int().positive().nullable().optional(),
+    locationId: z.number().int().positive().nullable().optional(),
     cantidad: z.number().min(0).default(1),
   })
   .refine((d) => !!d.nombre || !!d.productId, {

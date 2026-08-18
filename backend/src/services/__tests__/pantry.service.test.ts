@@ -77,6 +77,20 @@ describe('pantry.service — regla de sugerencia automática', () => {
     expect(await ConsumptionLog.count({ where: { householdId } })).toBe(0);
   });
 
+  it('la sugerencia propone comprar lo que falta para llegar al mínimo', async () => {
+    // 1 en stock con mínimo 4 → hay que comprar 3.
+    await pantry.add(householdId, { productId, cantidad: 1, cantidadMinima: 4 });
+    const sugerencia = await ShoppingListItem.findOne({ where: { householdId, origen: 'auto' } });
+    expect(sugerencia?.cantidad).toBe(3);
+  });
+
+  it('la sugerencia nunca propone menos de 1', async () => {
+    // Stock igual al mínimo: falta 0, pero igual hay que comprar algo.
+    await pantry.add(householdId, { productId, cantidad: 2, cantidadMinima: 2 });
+    const sugerencia = await ShoppingListItem.findOne({ where: { householdId, origen: 'auto' } });
+    expect(sugerencia?.cantidad).toBe(1);
+  });
+
   it('editar la cantidad hacia abajo también registra consumo', async () => {
     const item = await pantry.add(householdId, { productId, cantidad: 5, cantidadMinima: 1 });
     await pantry.update(householdId, item.id, { cantidad: 2 });

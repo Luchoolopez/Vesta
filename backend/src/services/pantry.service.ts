@@ -51,7 +51,8 @@ async function reconcileAutoSuggestion(item: PantryItem, t?: Transaction): Promi
         householdId: item.householdId,
         productId: item.productId,
         nombre: product?.nombre ?? 'Producto',
-        cantidad: 1,
+        // Cuánto comprar para volver al mínimo (al menos 1).
+        cantidad: Math.max(1, Math.ceil(item.cantidadMinima - item.cantidad)),
         comprado: false,
         origen: 'auto',
       },

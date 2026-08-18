@@ -1,13 +1,29 @@
-import { ShoppingListItem, Product } from '../models/index.js';
+import { ShoppingListItem, Product, Location, PantryItem } from '../models/index.js';
 import { AppError } from '../utils/app.error.js';
 import type { AddShoppingInput, UpdateShoppingInput } from '../validations/shopping.validation.js';
 
-const withProduct = { model: Product, as: 'product', attributes: ['id', 'nombre', 'unidad'] };
+/**
+ * La lista se agrupa por ubicación y cada ítem muestra "X en stock / min Y",
+ * así que hay que traer también la ubicación del producto y su stock.
+ */
+const withProduct = {
+  model: Product,
+  as: 'product',
+  attributes: ['id', 'nombre', 'unidad'],
+  include: [
+    { model: Location, as: 'location', attributes: ['id', 'nombre', 'icono'] },
+    { model: PantryItem, as: 'pantryItem', attributes: ['id', 'cantidad', 'cantidadMinima'] },
+  ],
+};
 
 export function list(householdId: number) {
   return ShoppingListItem.findAll({
     where: { householdId },
-    include: [withProduct],
+    include: [
+      withProduct,
+      // Ubicación propia de los ítems cargados a mano.
+      { model: Location, as: 'location', attributes: ['id', 'nombre', 'icono'] },
+    ],
     order: [
       ['comprado', 'ASC'], // pendientes primero
       ['createdAt', 'DESC'],
@@ -29,9 +45,15 @@ export async function addManual(householdId: number, input: AddShoppingInput) {
     if (!product) throw AppError.badRequest('El producto no existe en tu catálogo');
     nombre = nombre ?? product.nombre;
   }
+  if (input.locationId) {
+    const location = await Location.findOne({ where: { id: input.locationId, householdId } });
+    if (!location) throw AppError.badRequest('La ubicación no existe en tu hogar');
+  }
+
   return ShoppingListItem.create({
     householdId,
     productId: input.productId ?? null,
+    locationId: input.locationId ?? null,
     nombre: nombre as string, // el refine del schema garantiza nombre o productId
     cantidad: input.cantidad,
     comprado: false,

@@ -212,6 +212,48 @@ o el contenedor no levanta y se sigue viendo el bundle viejo.
 - El botón **"Escanear"** está pero avisa que todavía no está disponible: el
   escaneo real es el ítem ⭐ del backlog post-MVP.
 
+### Frontend — shopping-list ✅
+- [x] Pantalla `(tabs)/lista.tsx`: título con badge de faltantes, botón compartir,
+      ítems **agrupados por ubicación**, checkbox, "X en stock / min Y" y cuánto
+      comprar. Comprado = tachado + opacidad 0.6, como el diseño.
+- [x] Compartir con el `Share` nativo de React Native (sin dependencias nuevas).
+- [x] Backend: `GET /shopping` ahora incluye la **ubicación** y el **stock**
+      (`pantryItem`) de cada producto — sin eso no se podía agrupar ni mostrar el
+      subtítulo del diseño.
+- [x] La sugerencia automática ahora propone **cuánto comprar** para volver al
+      mínimo (`max(1, mínimo − stock)`) en vez de siempre 1. +2 tests (20/20).
+- Verificado: 3 faltantes agrupados en Almacén/Heladera con los valores exactos
+  del diseño; al marcar, se tacha, baja la opacidad y el badge pasa a 2.
+
+### Frontend — agregar a la lista a mano ✅ (diseño `11:6`)
+- [x] `BottomSheet` reutilizable (fondo atenuado, manija, esquinas redondeadas).
+- [x] `AddManualSheet`: nombre, ubicación como *pills* (reusa `Chip`), stepper de
+      cantidad y CTA. Se abre con un FAB en la lista.
+- [x] Variante `tone="muted"` en `Field` y `Stepper` para los campos sobre hoja
+      blanca (fondo gris y botones invertidos, como pide el diseño).
+- [x] Backend: `ShoppingListItem.locationId` — los ítems manuales ahora tienen
+      **ubicación propia**, así se agrupan igual que los automáticos. Antes solo
+      podían heredarla de un producto, y a mano no hay producto detrás.
+- Verificado: alta de "Servilletas" → la hoja se cierra sola y el ítem aparece
+  agrupado. 6/6 checks de API (incluye ubicación inexistente → 400).
+
+**⚠️ Gastar un rato en un bug fantasma:** el sheet "no cerraba" y estuve un buen
+rato buscando la causa en el código (llegué a culpar al `Modal` de
+react-native-web). En realidad **Metro estaba sirviendo un bundle viejo**: el
+file watcher no vio los cambios sobre el bind mount de Windows. Ante un
+comportamiento que no coincide con el código, **reiniciar primero el contenedor**
+(`docker compose restart mobile`) y recién después investigar.
+
+**Items abiertos de esta pantalla:**
+- Marcar como comprado **no repone el stock** → lo cubre el diseño `11:113`
+  (confirm-purchase-restock), pendiente de implementar.
+- Los ítems comprados se quedan en la lista → lo cubre el diseño `11:210`
+  (shopping-list-purchased), pendiente de implementar.
+
+### Frontend — Pantallas pendientes
+- [ ] ai-recipes (`2:279`) · recipe-detail (`2:342`)
+- [ ] profile-settings (`2:490`) con el diseño real · notifications (`2:440`)
+
 **Gaps diseño ↔ backend detectados:**
 - ✅ resuelto: Category→Location + `productCount` + `icono` + ubicaciones por defecto.
 - [ ] `User.avatarUrl` no existe (el diseño muestra avatar).

@@ -3,6 +3,12 @@ import type { ReactNode } from 'react';
 import { colors, fonts, fontSizes, radii, spacing } from '@/theme';
 import { Text } from './Text';
 
+/**
+ * `surface` = campo blanco sobre el fondo gris de la pantalla.
+ * `muted` = campo gris sobre una superficie blanca (hojas inferiores).
+ */
+export type FieldTone = 'surface' | 'muted';
+
 export type FieldProps = {
   label: string;
   children: ReactNode;
@@ -10,6 +16,7 @@ export type FieldProps = {
   onPress?: () => void;
   /** Quita el marco: para cuando el hijo ya lo trae (ej. Stepper). */
   bare?: boolean;
+  tone?: FieldTone;
   style?: StyleProp<ViewStyle>;
 };
 
@@ -18,8 +25,16 @@ export type FieldProps = {
  * neutro). Es el segundo estilo de campo del diseño: el de login/registro es
  * más alto y con borde sage, y lo maneja `Input`.
  */
-export function Field({ label, children, onPress, bare = false, style }: FieldProps) {
-  const box = bare ? children : <View style={styles.box}>{children}</View>;
+export function Field({
+  label,
+  children,
+  onPress,
+  bare = false,
+  tone = 'surface',
+  style,
+}: FieldProps) {
+  const boxStyle = [styles.box, tone === 'muted' && styles.boxMuted];
+  const box = bare ? children : <View style={boxStyle}>{children}</View>;
 
   return (
     <View style={[styles.container, style]}>
@@ -28,7 +43,7 @@ export function Field({ label, children, onPress, bare = false, style }: FieldPr
         <Pressable
           accessibilityRole="button"
           onPress={onPress}
-          style={({ pressed }) => [styles.box, pressed && styles.pressed]}
+          style={({ pressed }) => [...boxStyle, pressed && styles.pressed]}
         >
           {children}
         </Pressable>
@@ -66,6 +81,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: spacing['3xl'],
+  },
+  boxMuted: {
+    backgroundColor: colors.surfaceMuted,
   },
   pressed: {
     opacity: 0.75,
