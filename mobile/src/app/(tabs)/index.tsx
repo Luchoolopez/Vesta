@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { ActivityIndicator, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { router } from 'expo-router';
 import { LocationCard } from '@/components/pantry/LocationCard';
 import { PantryHeader } from '@/components/pantry/PantryHeader';
 import { PantryItemRow } from '@/components/pantry/PantryItemRow';
@@ -96,7 +97,16 @@ export default function PantryHome() {
       </ScrollView>
 
       <View style={styles.fab}>
-        <Fab accessibilityLabel="Agregar producto" onPress={() => {}} />
+        <Fab
+          accessibilityLabel="Agregar producto"
+          onPress={() =>
+            router.push({
+              pathname: '/nuevo-producto',
+              // Si hay una ubicación filtrada, viene preseleccionada en el alta.
+              params: locationId ? { locationId: String(locationId) } : undefined,
+            })
+          }
+        />
       </View>
     </Screen>
   );

@@ -167,10 +167,32 @@ esos cambios sobre el bind mount y quedan la caché de Metro y los tipos de ruta
 viejos. Además, verificar que no haya un `expo start` del host ocupando el 8081,
 o el contenedor no levanta y se sigue viendo el bundle viejo.
 
-### Frontend — Pantallas (pendiente)
-- [ ] add-product (`2:139`) — el FAB ya está pero todavía no abre nada
-- [ ] shopping-list (`2:210`) · ai-recipes (`2:279`) · recipe-detail (`2:342`)
-- [ ] profile-settings (`2:490`) con el diseño real · notifications (`2:440`)
+### Frontend — add-product ✅
+- [x] Pantalla `(tabs)/nuevo-producto.tsx`: header con back, nombre + botón
+      "Escanear", selector de ubicación, steppers de cantidad y mínimo, fecha de
+      caducidad opcional y CTA. Vive dentro de `(tabs)` con `href: null` para que
+      la bottom nav siga visible (como en el diseño) sin aparecer como pestaña.
+- [x] El FAB de la despensa la abre, y si hay una ubicación filtrada la manda
+      preseleccionada.
+- [x] Alta = dos endpoints encadenados (`POST /products` → `POST /pantry`) en
+      `useCreateProduct`, invalidando despensa, ubicaciones y lista de compras.
+- [x] **Segundo estilo de campo** del diseño incorporado al design system:
+      `Field` (h48/r12, borde neutro, label Inter 13) + `Stepper` + `Select`
+      (hoja modal). El de auth (h52/r14, borde sage) sigue siendo `Input`.
+- Verificado end-to-end: alta de "Manteca" (2, mín 1, Heladera) → el contador de
+  Heladera pasó de 3 a 4 y la pantalla volvió sola a la despensa.
+
+**Decisiones e items abiertos de esta pantalla:**
+- El diseño rotula el desplegable como "Categoría" con ejemplo "Lácteos y
+  derivados", pero quedó como **"Ubicación"** por la decisión de unificar ambos
+  conceptos. Si se quisieran las dos cosas, hay que reabrir esa decisión.
+- El diseño **no tiene selector de unidad**, así que todo se crea como `unidad`
+  aunque el backend soporta paquete/lata/kg/litro… Vale agregarlo al diseño.
+- **Fecha de caducidad**: campo de texto con máscara DD/MM/AAAA en vez de picker
+  nativo, para no sumar `@react-native-community/datetimepicker` sin confirmar
+  antes que venga en Expo Go.
+- El botón **"Escanear"** está pero avisa que todavía no está disponible: el
+  escaneo real es el ítem ⭐ del backlog post-MVP.
 
 **Gaps diseño ↔ backend detectados:**
 - ✅ resuelto: Category→Location + `productCount` + `icono` + ubicaciones por defecto.

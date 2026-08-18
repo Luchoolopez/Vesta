@@ -41,3 +41,11 @@ app-example
 # generated native folders
 /ios
 /android
+
+dist/
+.expo/
+*.log
+.DS_Store
+coverage/
+.vscode/
+.idea/

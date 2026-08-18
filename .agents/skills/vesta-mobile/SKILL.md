@@ -197,6 +197,13 @@ Ya implementados y verificados contra el diseño:
 | `LocationIcon` | mapea `location.icono` del backend → ícono Lucide |
 | `Screen` | contenedor con safe area y fondo de app |
 | `FormScreen` | pantalla de formulario con **manejo suave del teclado** |
+| `Field` | campo de formularios de la app (h48, r12, borde neutro, label Inter 13) |
+| `Stepper` | −/+ de 36 dentro del marco de `Field` |
+| `Select` | desplegable que abre una hoja modal con las opciones |
+
+**Ojo: el diseño tiene DOS estilos de campo.** Auth (login/registro) usa
+`Input`: h52, r14, borde sage `#d1ddd6`, label Outfit 14. El resto de la app usa
+`Field`: h48, r12, borde neutro `#e9ecef`, label Inter 13 `#4b5563`. No mezclarlos.
 
 **Teclado:** usar `FormScreen` en cualquier pantalla con inputs. Resuelve dos
 cosas que hay que tener juntas:

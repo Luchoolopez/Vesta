@@ -50,6 +50,12 @@ export default function TabLayout() {
           tabBarIcon: ({ color }) => <User size={sizes.iconLg} color={color} />,
         }}
       />
+      {/*
+        Alta de producto: vive dentro del grupo para que la bottom nav siga
+        visible (como en el diseño), pero `href: null` la saca de la barra
+        porque se entra desde el FAB, no desde una pestaña.
+      */}
+      <Tabs.Screen name="nuevo-producto" options={{ href: null }} />
     </Tabs>
   );
 }

@@ -41,3 +41,16 @@ export function listPantry(filters: PantryFilters = {}) {
 export function adjustPantry(id: number, delta: number) {
   return api<PantryItem>(`/pantry/${id}/adjust`, { method: 'POST', body: { delta } });
 }
+
+export interface AddPantryInput {
+  productId: number;
+  cantidad: number;
+  cantidadMinima: number;
+  /** YYYY-MM-DD, o null si no tiene vencimiento. */
+  fechaVencimiento?: string | null;
+}
+
+/** Suma un producto del catálogo a la despensa con su stock inicial. */
+export function addPantryItem(input: AddPantryInput) {
+  return api<PantryItem>('/pantry', { method: 'POST', body: input });
+}
