@@ -1,4 +1,13 @@
-import { Pressable, StyleSheet, View } from 'react-native';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  Animated,
+  Keyboard,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  View,
+} from 'react-native';
 import type { ReactNode } from 'react';
 import { colors, fonts, fontSizes, radii, spacing } from '@/theme';
 import { Text } from './Text';
@@ -20,24 +29,89 @@ export type BottomSheetProps = {
  *
  * ⚠️ Colocarla como hija directa de `Screen`, no dentro de un ScrollView: si no,
  * el scroll la recorta.
+ *
+ * Mejoras:
+ * - Animación de slide-up / slide-down + fade del backdrop.
+ * - ScrollView interno con `automaticallyAdjustKeyboardInsets` (iOS) para que
+ *   el teclado no tape los campos; `keyboardShouldPersistTaps="handled"` para
+ *   que los botones sigan funcionando sin cerrar el teclado primero.
  */
 export function BottomSheet({ visible, onClose, title, children }: BottomSheetProps) {
-  if (!visible) return null;
+  // Controla si el componente está montado (se desmonta DESPUÉS de la animación de cierre).
+  const [mounted, setMounted] = useState(false);
+  const translateY = useRef(new Animated.Value(400)).current;
+  const backdropOpacity = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    if (visible) {
+      setMounted(true);
+      Animated.parallel([
+        Animated.spring(translateY, {
+          toValue: 0,
+          useNativeDriver: true,
+          tension: 65,
+          friction: 11,
+        }),
+        Animated.timing(backdropOpacity, {
+          toValue: 1,
+          duration: 200,
+          useNativeDriver: true,
+        }),
+      ]).start();
+    } else if (mounted) {
+      Keyboard.dismiss();
+      Animated.parallel([
+        Animated.timing(translateY, {
+          toValue: 400,
+          duration: 200,
+          useNativeDriver: true,
+        }),
+        Animated.timing(backdropOpacity, {
+          toValue: 0,
+          duration: 200,
+          useNativeDriver: true,
+        }),
+      ]).start(() => {
+        // Desmontar solo cuando la animación de salida terminó.
+        setMounted(false);
+      });
+    }
+  }, [visible, mounted, translateY, backdropOpacity]);
+
+  const handleClose = useCallback(() => {
+    Keyboard.dismiss();
+    onClose();
+  }, [onClose]);
+
+  if (!mounted) return null;
 
   return (
-    <View style={StyleSheet.absoluteFill}>
-      <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel="Cerrar" />
+    <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
+      <Animated.View style={[StyleSheet.absoluteFill, { opacity: backdropOpacity }]}>
+        <Pressable
+          style={styles.backdrop}
+          onPress={handleClose}
+          accessibilityLabel="Cerrar"
+        />
+      </Animated.View>
 
-      <View style={styles.sheet}>
+      <Animated.View style={[styles.sheet, { transform: [{ translateY }] }]}>
         <View style={styles.handleContainer}>
           <View style={styles.handle} />
         </View>
 
-        <View style={styles.content}>
+        <ScrollView
+          contentContainerStyle={styles.content}
+          bounces={false}
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="interactive"
+          automaticallyAdjustKeyboardInsets={Platform.OS === 'ios'}
+        >
           {title ? <Text style={styles.title}>{title}</Text> : null}
           {children}
-        </View>
-      </View>
+        </ScrollView>
+      </Animated.View>
     </View>
   );
 }
@@ -58,6 +132,8 @@ const styles = StyleSheet.create({
     borderTopLeftRadius: radii.illustrationLg,
     borderTopRightRadius: radii.illustrationLg,
     boxShadow: '0px -8px 12px rgba(17, 24, 39, 0.1)',
+    // Limitar la altura máxima para que no tape toda la pantalla.
+    maxHeight: '85%',
   },
   handleContainer: {
     alignItems: 'center',

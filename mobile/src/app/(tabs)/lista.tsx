@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { ActivityIndicator, Pressable, RefreshControl, ScrollView, Share, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, LayoutAnimation, Pressable, RefreshControl, ScrollView, Share, StyleSheet, View } from 'react-native';
 import { Share2 } from 'lucide-react-native';
 import { AddManualSheet, type AddManualValues } from '@/components/shopping/AddManualSheet';
 import { ShoppingItemCard } from '@/components/shopping/ShoppingItemCard';
@@ -41,6 +41,7 @@ export default function Lista() {
     setAddError(null);
     try {
       await addItem.mutateAsync(values);
+      LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
       setSheetOpen(false);
     } catch (err) {
       setAddError(err instanceof ApiError ? err.message : 'No pudimos agregar el producto');
@@ -89,6 +90,7 @@ export default function Lista() {
       <ScrollView
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
         refreshControl={
           <RefreshControl
             refreshing={shopping.isRefetching && !shopping.isLoading}
@@ -111,7 +113,10 @@ export default function Lista() {
                 <ShoppingItemCard
                   key={item.id}
                   item={item}
-                  onToggle={() => toggle.mutate({ id: item.id, comprado: !item.comprado })}
+                  onToggle={() => {
+                    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+                    toggle.mutate({ id: item.id, comprado: !item.comprado });
+                  }}
                 />
               ))}
             </View>
