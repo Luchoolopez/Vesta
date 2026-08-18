@@ -86,14 +86,18 @@ export async function purchase(householdId: number, id: number, input: PurchaseI
 
     const cantidadComprada = input.cantidad ?? item.cantidad;
 
+    // Los ítems de texto libre no tienen producto, así que no hay stock que reponer.
+    const productId = item.productId;
+    const repone = input.reponer && productId !== null;
+
     item.comprado = true;
     item.cantidad = cantidadComprada;
+    item.repuesto = repone;
     await item.save({ transaction: t });
 
-    // Los ítems de texto libre no tienen producto, así que no hay stock que reponer.
-    if (input.reponer && item.productId) {
+    if (productId !== null && repone) {
       let pantryItem = await PantryItem.findOne({
-        where: { householdId, productId: item.productId },
+        where: { householdId, productId },
         transaction: t,
       });
 
@@ -103,12 +107,7 @@ export async function purchase(householdId: number, id: number, input: PurchaseI
       } else {
         // El producto existía en el catálogo pero no en la despensa.
         pantryItem = await PantryItem.create(
-          {
-            householdId,
-            productId: item.productId,
-            cantidad: cantidadComprada,
-            cantidadMinima: 0,
-          },
+          { householdId, productId, cantidad: cantidadComprada, cantidadMinima: 0 },
           { transaction: t },
         );
       }
@@ -118,6 +117,11 @@ export async function purchase(householdId: number, id: number, input: PurchaseI
 
     return item;
   });
+}
+
+/** Vacía los ítems ya comprados. Devuelve cuántos se borraron. */
+export function clearPurchased(householdId: number): Promise<number> {
+  return ShoppingListItem.destroy({ where: { householdId, comprado: true } });
 }
 
 export async function remove(householdId: number, id: number): Promise<void> {

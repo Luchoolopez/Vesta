@@ -16,6 +16,8 @@ export interface ShoppingItem {
   nombre: string;
   cantidad: number;
   comprado: boolean;
+  /** true si al comprarlo se sumó a la despensa. */
+  repuesto: boolean;
   origen: OrigenItem;
   /** null cuando el ítem se cargó como texto libre. */
   product: ShoppingProduct | null;
@@ -51,4 +53,9 @@ export function purchaseShoppingItem(id: number, input: { cantidad?: number; rep
 
 export function removeShoppingItem(id: number) {
   return api<void>(`/shopping/${id}`, { method: 'DELETE' });
+}
+
+/** Borra de una todos los ítems ya comprados. */
+export function clearPurchased() {
+  return api<{ eliminados: number }>('/shopping/purchased', { method: 'DELETE' });
 }

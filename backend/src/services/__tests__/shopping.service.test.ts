@@ -85,6 +85,33 @@ describe('shopping.service.purchase', () => {
     expect(pendientes).toBe(0);
   });
 
+  it('marca si repuso, para poder mostrarlo en la lista', async () => {
+    await pantry.add(householdId, { productId, cantidad: 0, cantidadMinima: 2 });
+    const conStock = await ShoppingListItem.findOne({ where: { householdId, origen: 'auto' } });
+    await shopping.purchase(householdId, conStock!.id, { reponer: true });
+    await conStock!.reload();
+    expect(conStock!.repuesto).toBe(true);
+
+    const soloTachar = await shopping.addManual(householdId, { nombre: 'Pan', cantidad: 1 });
+    await shopping.purchase(householdId, soloTachar.id, { reponer: false });
+    await soloTachar.reload();
+    expect(soloTachar.repuesto).toBe(false);
+  });
+
+  it('vaciar comprados borra solo los comprados', async () => {
+    await pantry.add(householdId, { productId, cantidad: 0, cantidadMinima: 2 });
+    const auto = await ShoppingListItem.findOne({ where: { householdId, origen: 'auto' } });
+    await shopping.purchase(householdId, auto!.id, { reponer: false });
+    await shopping.addManual(householdId, { nombre: 'Pendiente', cantidad: 1 });
+
+    const eliminados = await shopping.clearPurchased(householdId);
+
+    expect(eliminados).toBe(1);
+    const quedan = await ShoppingListItem.findAll({ where: { householdId } });
+    expect(quedan).toHaveLength(1);
+    expect(quedan[0].nombre).toBe('Pendiente');
+  });
+
   it('un ítem manual sin producto no rompe al reponer', async () => {
     const manual = await shopping.addManual(householdId, { nombre: 'Servilletas', cantidad: 1 });
 

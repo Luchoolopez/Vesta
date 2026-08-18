@@ -25,6 +25,10 @@ export const colors = {
   brandBorder: '#d1ddd6',
   /** Terracota de acento (ilustraciones, alertas suaves). */
   accent: '#e37d64',
+  /** Rojo de acciones destructivas (borrar). */
+  danger: '#dc2626',
+  /** Fondo suave del ícono de peligro. */
+  dangerSoft: '#fef2f2',
 
   /** Texto principal. */
   text: '#111827',

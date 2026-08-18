@@ -27,6 +27,8 @@ export class ShoppingListItem extends Model<
   declare nombre: string;
   declare cantidad: CreationOptional<number>;
   declare comprado: CreationOptional<boolean>;
+  /** true si al comprarlo se sumó a la despensa (lo muestra la lista). */
+  declare repuesto: CreationOptional<boolean>;
   declare origen: CreationOptional<OrigenLista>;
   declare readonly createdAt: CreationOptional<Date>;
   declare readonly updatedAt: CreationOptional<Date>;
@@ -50,6 +52,7 @@ ShoppingListItem.init(
       },
     },
     comprado: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false },
+    repuesto: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false },
     origen: {
       type: DataTypes.ENUM('manual', 'auto', 'prediccion'),
       allowNull: false,

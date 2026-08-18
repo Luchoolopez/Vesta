@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   addShoppingItem,
+  clearPurchased,
   listShopping,
   purchaseShoppingItem,
   removeShoppingItem,
@@ -55,6 +56,18 @@ export function usePurchaseShoppingItem() {
       void queryClient.invalidateQueries({ queryKey: queryKeys.shopping });
       void queryClient.invalidateQueries({ queryKey: ['pantry'] });
       void queryClient.invalidateQueries({ queryKey: queryKeys.locations });
+    },
+  });
+}
+
+/** Vacía los comprados de la lista. */
+export function useClearPurchased() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: clearPurchased,
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.shopping });
     },
   });
 }

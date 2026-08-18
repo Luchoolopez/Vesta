@@ -18,6 +18,8 @@ export { Field, fieldStyles } from './Field';
 export type { FieldProps, FieldTone } from './Field';
 export { BottomSheet } from './BottomSheet';
 export type { BottomSheetProps } from './BottomSheet';
+export { ConfirmDialog } from './ConfirmDialog';
+export type { ConfirmDialogProps } from './ConfirmDialog';
 export { Stepper } from './Stepper';
 export type { StepperProps } from './Stepper';
 export { Select } from './Select';

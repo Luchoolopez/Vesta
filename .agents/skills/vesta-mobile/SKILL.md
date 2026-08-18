@@ -198,8 +198,14 @@ Ya implementados y verificados contra el diseño:
 | `Screen` | contenedor con safe area y fondo de app |
 | `FormScreen` | pantalla de formulario con **manejo suave del teclado** |
 | `Field` | campo de formularios de la app (h48, r12, borde neutro, label Inter 13) |
-| `Stepper` | −/+ de 36 dentro del marco de `Field` |
-| `Select` | desplegable que abre una hoja modal con las opciones |
+| `Stepper` | −/+ dentro del marco de `Field`; `compact` para la versión de 28 |
+| `Select` | desplegable que expande las opciones debajo del campo |
+| `BottomSheet` | hoja inferior con fondo atenuado y manija |
+| `ConfirmDialog` | tarjeta de confirmación centrada; `destructive` la pinta en rojo |
+
+**Capas (`BottomSheet`, `ConfirmDialog`):** se dibujan como `View` absolutos, no
+con el `Modal` de React Native. Van como **hijas directas de `Screen`** — dentro
+de un ScrollView el scroll las recorta.
 
 **Ojo: el diseño tiene DOS estilos de campo.** Auth (login/registro) usa
 `Input`: h52, r14, borde sage `#d1ddd6`, label Outfit 14. El resto de la app usa

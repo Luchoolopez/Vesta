@@ -13,6 +13,8 @@ router.use(authenticate);
 
 router.get('/', controller.list);
 router.post('/', validate(addShoppingSchema), controller.add);
+// Va antes que "/:id" o Express lo tomaría como un id llamado "purchased".
+router.delete('/purchased', controller.clearPurchased);
 router.patch('/:id', validate(updateShoppingSchema), controller.update);
 router.post('/:id/purchase', validate(purchaseSchema), controller.purchase);
 router.delete('/:id', controller.remove);

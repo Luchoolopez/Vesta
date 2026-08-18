@@ -1,12 +1,13 @@
 import { useMemo, useState } from 'react';
 import { ActivityIndicator, LayoutAnimation, Pressable, RefreshControl, ScrollView, Share, StyleSheet, View } from 'react-native';
-import { Share2 } from 'lucide-react-native';
+import { ChevronDown, ChevronUp, Share2, Trash2 } from 'lucide-react-native';
 import { AddManualSheet, type AddManualValues } from '@/components/shopping/AddManualSheet';
 import { ConfirmPurchaseSheet } from '@/components/shopping/ConfirmPurchaseSheet';
 import { ShoppingItemCard } from '@/components/shopping/ShoppingItemCard';
-import { Fab, Screen, Text } from '@/components/ui';
+import { ConfirmDialog, Fab, Screen, Text } from '@/components/ui';
 import {
   useAddShoppingItem,
+  useClearPurchased,
   usePurchaseShoppingItem,
   useShopping,
   useToggleShoppingItem,
@@ -40,11 +41,14 @@ export default function Lista() {
   const toggle = useToggleShoppingItem();
   const addItem = useAddShoppingItem();
   const purchase = usePurchaseShoppingItem();
+  const clearPurchased = useClearPurchased();
 
   const [sheetOpen, setSheetOpen] = useState(false);
   const [addError, setAddError] = useState<string | null>(null);
   /** Ítem a confirmar como comprado (abre la hoja de reposición). */
   const [confirming, setConfirming] = useState<ShoppingItem | null>(null);
+  const [purchasedOpen, setPurchasedOpen] = useState(true);
+  const [clearOpen, setClearOpen] = useState(false);
 
   /**
    * Tildar pide confirmación para poder reponer el stock. Destildar (o un ítem
@@ -76,8 +80,17 @@ export default function Lista() {
   };
 
   const items = useMemo(() => shopping.data ?? [], [shopping.data]);
-  const pendientes = items.filter((i) => !i.comprado);
-  const grupos = useMemo(() => groupByLocation(items), [items]);
+  const pendientes = useMemo(() => items.filter((i) => !i.comprado), [items]);
+  const comprados = useMemo(() => items.filter((i) => i.comprado), [items]);
+  // Los pendientes se agrupan por ubicación (así se recorre el súper);
+  // los comprados van todos juntos en su propia sección.
+  const grupos = useMemo(() => groupByLocation(pendientes), [pendientes]);
+
+  const onClearPurchased = async () => {
+    await clearPurchased.mutateAsync();
+    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+    setClearOpen(false);
+  };
 
   const onShare = async () => {
     if (pendientes.length === 0) return;
@@ -133,21 +146,73 @@ export default function Lista() {
             No te falta nada por ahora. Cuando un producto baje de su mínimo, aparece acá solo.
           </Text>
         ) : (
-          grupos.map(([ubicacion, delGrupo]) => (
-            <View key={ubicacion} style={styles.section}>
-              <Text style={styles.sectionTitle}>{ubicacion}</Text>
-              {delGrupo.map((item) => (
-                <ShoppingItemCard
-                  key={item.id}
-                  item={item}
-                  onToggle={() => {
+          <>
+            {grupos.map(([ubicacion, delGrupo]) => (
+              <View key={ubicacion} style={styles.section}>
+                <Text style={styles.sectionTitle}>{ubicacion}</Text>
+                {delGrupo.map((item) => (
+                  <ShoppingItemCard
+                    key={item.id}
+                    item={item}
+                    onToggle={() => {
+                      LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+                      onToggleItem(item);
+                    }}
+                  />
+                ))}
+              </View>
+            ))}
+
+            {comprados.length > 0 ? (
+              <View style={styles.section}>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Mostrar u ocultar comprados"
+                  accessibilityState={{ expanded: purchasedOpen }}
+                  onPress={() => {
                     LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
-                    onToggleItem(item);
+                    setPurchasedOpen((o) => !o);
                   }}
-                />
-              ))}
-            </View>
-          ))
+                  style={styles.purchasedHeader}
+                >
+                  <View style={styles.purchasedTitleBlock}>
+                    <Text style={styles.purchasedTitle}>Comprados</Text>
+                    <View style={styles.countBadge}>
+                      <Text style={styles.countBadgeText}>{comprados.length}</Text>
+                    </View>
+                  </View>
+                  {purchasedOpen ? (
+                    <ChevronUp size={sizes.iconSm} color={colors.textSubtle} />
+                  ) : (
+                    <ChevronDown size={sizes.iconSm} color={colors.textSubtle} />
+                  )}
+                </Pressable>
+
+                {purchasedOpen ? (
+                  <>
+                    {comprados.map((item) => (
+                      <ShoppingItemCard
+                        key={item.id}
+                        item={item}
+                        onToggle={() => {
+                          LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+                          onToggleItem(item);
+                        }}
+                      />
+                    ))}
+
+                    <Pressable
+                      accessibilityRole="button"
+                      onPress={() => setClearOpen(true)}
+                      style={({ pressed }) => [styles.clearAction, pressed && styles.pressed]}
+                    >
+                      <Text style={styles.clearLabel}>Vaciar comprados</Text>
+                    </Pressable>
+                  </>
+                ) : null}
+              </View>
+            ) : null}
+          </>
         )}
       </ScrollView>
 
@@ -168,6 +233,17 @@ export default function Lista() {
         onClose={() => setConfirming(null)}
         onConfirm={onConfirmPurchase}
         saving={purchase.isPending}
+      />
+
+      <ConfirmDialog
+        visible={clearOpen}
+        destructive
+        icon={<Trash2 size={sizes.iconLg} color={colors.danger} />}
+        title={`¿Eliminar ${comprados.length} ${comprados.length === 1 ? 'ítem comprado' : 'ítems comprados'}?`}
+        message="Esta acción limpiará permanentemente tu lista de los productos que ya compraste."
+        loading={clearPurchased.isPending}
+        onConfirm={onClearPurchased}
+        onCancel={() => setClearOpen(false)}
       />
     </Screen>
   );
@@ -234,6 +310,43 @@ const styles = StyleSheet.create({
     fontFamily: fonts.headingBold,
     fontSize: fontSizes.md,
     color: colors.textMuted,
+  },
+  purchasedHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingTop: spacing.md,
+  },
+  purchasedTitleBlock: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
+  purchasedTitle: {
+    fontFamily: fonts.headingBold,
+    fontSize: fontSizes.md,
+    color: colors.textSubtle,
+  },
+  countBadge: {
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.xxs,
+    backgroundColor: colors.border,
+    borderRadius: radii.md,
+  },
+  countBadgeText: {
+    fontFamily: fonts.bodySemibold,
+    fontSize: fontSizes.tab,
+    color: colors.textMuted,
+  },
+  clearAction: {
+    alignItems: 'center',
+    paddingTop: spacing.xl,
+    paddingBottom: spacing.md,
+  },
+  clearLabel: {
+    fontFamily: fonts.bodySemibold,
+    fontSize: fontSizes.sm,
+    color: colors.danger,
   },
   loader: {
     marginTop: spacing['5xl'],

@@ -263,9 +263,23 @@ comparación es estricta (`<`): el mínimo es el piso que se quiere mantener, as
 que estar en él ya está bien. Se actualizaron los tests y la etiqueta "Reponer"
 de la despensa para usar el mismo criterio.
 
-**Item abierto:**
-- Los ítems comprados se quedan en la lista → lo cubre el diseño `11:210`
-  (shopping-list-purchased), pendiente de implementar.
+### Frontend — gestionar comprados ✅ (diseño `11:210`)
+- [x] Sección **"Comprados"** plegable con badge de cantidad, separada de los
+      pendientes. Los comprados muestran **"Agregado a despensa"** cuando la
+      compra repuso stock.
+- [x] **"Vaciar comprados"** con `ConfirmDialog` (tarjeta centrada, ícono de
+      peligro y botón rojo) — nuevo componente reutilizable del design system.
+- [x] Backend: campo `ShoppingListItem.repuesto` (para saber si la compra sumó
+      stock) y `DELETE /shopping/purchased` para el borrado masivo. +2 tests (28/28).
+- Verificado: cancelar conserva, eliminar borra solo los comprados y deja los
+  pendientes; el subtítulo distingue repuesto de solo tachado.
+
+**⚠️ Diferencia con el diseño:** `11:210` titula la sección de pendientes como
+"Pendientes" (lista plana), pero los otros tres diseños de esta pantalla
+(`2:210`, `11:6`, `11:113`) los agrupan por ubicación (Almacén, Frescos…), que es
+lo útil recorriendo el súper. Se mantuvo el **agrupado por ubicación** para los
+pendientes y se agregó "Comprados" como sección aparte. Si se prefiere la lista
+plana, es un cambio de pocas líneas.
 
 ### Frontend — Pantallas pendientes
 - [ ] ai-recipes (`2:279`) · recipe-detail (`2:342`)

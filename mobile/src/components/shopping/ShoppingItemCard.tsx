@@ -9,8 +9,12 @@ export type ShoppingItemCardProps = {
   onToggle: () => void;
 };
 
-/** Detalle "0 en stock / min 2" cuando el ítem viene de un producto. */
-function stockLabel(item: ShoppingItem): string | null {
+/**
+ * Subtítulo de la fila. Mientras está pendiente muestra el stock; una vez
+ * comprado, si se repuso, avisa que ya entró a la despensa.
+ */
+function detailLabel(item: ShoppingItem): string | null {
+  if (item.comprado) return item.repuesto ? 'Agregado a despensa' : null;
   const pantry = item.product?.pantryItem;
   if (!pantry) return null;
   return `${pantry.cantidad} en stock / min ${pantry.cantidadMinima}`;
@@ -18,7 +22,7 @@ function stockLabel(item: ShoppingItem): string | null {
 
 /** Fila de la lista de compras: checkbox, nombre, stock y cuánto comprar. */
 export function ShoppingItemCard({ item, onToggle }: ShoppingItemCardProps) {
-  const detalle = stockLabel(item);
+  const detalle = detailLabel(item);
   const unidad = item.product?.unidad ?? '';
 
   return (
@@ -69,7 +73,7 @@ const styles = StyleSheet.create({
     gap: spacing.xl,
   },
   cardDone: {
-    opacity: 0.6,
+    opacity: 0.5,
   },
   pressed: {
     opacity: 0.75,
