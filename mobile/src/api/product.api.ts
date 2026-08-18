@@ -34,3 +34,7 @@ export interface CreateProductInput {
 export function createProduct(input: CreateProductInput) {
   return api<Product>('/products', { method: 'POST', body: input });
 }
+
+export function updateProduct(id: number, input: Partial<CreateProductInput>) {
+  return api<Product>(`/products/${id}`, { method: 'PATCH', body: input });
+}

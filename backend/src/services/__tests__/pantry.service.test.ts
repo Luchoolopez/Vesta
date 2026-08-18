@@ -77,6 +77,28 @@ describe('pantry.service — regla de sugerencia automática', () => {
     expect(await ConsumptionLog.count({ where: { householdId } })).toBe(0);
   });
 
+  it('editar la cantidad hacia abajo también registra consumo', async () => {
+    const item = await pantry.add(householdId, { productId, cantidad: 5, cantidadMinima: 1 });
+    await pantry.update(householdId, item.id, { cantidad: 2 });
+
+    const logs = await ConsumptionLog.findAll({ where: { householdId } });
+    expect(logs).toHaveLength(1);
+    expect(logs[0].cantidad).toBe(3);
+  });
+
+  it('editar hacia arriba NO registra consumo', async () => {
+    const item = await pantry.add(householdId, { productId, cantidad: 2, cantidadMinima: 1 });
+    await pantry.update(householdId, item.id, { cantidad: 6 });
+    expect(await ConsumptionLog.count({ where: { householdId } })).toBe(0);
+  });
+
+  it('editar el mínimo por encima del stock sugiere la compra', async () => {
+    const item = await pantry.add(householdId, { productId, cantidad: 3, cantidadMinima: 1 });
+    expect(await autoCount()).toBe(0);
+    await pantry.update(householdId, item.id, { cantidadMinima: 5 });
+    expect(await autoCount()).toBe(1);
+  });
+
   it('el stock nunca baja de 0', async () => {
     const item = await pantry.add(householdId, { productId, cantidad: 1, cantidadMinima: 0 });
     const updated = await pantry.adjust(householdId, item.id, -5);

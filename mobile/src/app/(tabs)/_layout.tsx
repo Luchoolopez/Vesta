@@ -56,6 +56,7 @@ export default function TabLayout() {
         porque se entra desde el FAB, no desde una pestaña.
       */}
       <Tabs.Screen name="nuevo-producto" options={{ href: null }} />
+      <Tabs.Screen name="editar-producto" options={{ href: null }} />
     </Tabs>
   );
 }

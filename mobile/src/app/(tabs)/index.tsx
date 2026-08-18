@@ -7,7 +7,7 @@ import { PantryItemRow } from '@/components/pantry/PantryItemRow';
 import { Chip, Fab, LocationIcon, Screen, SearchBar, Text } from '@/components/ui';
 import { useHousehold } from '@/hooks/useHousehold';
 import { useLocations } from '@/hooks/useLocations';
-import { useAdjustPantry, usePantry } from '@/hooks/usePantry';
+import { usePantry } from '@/hooks/usePantry';
 import { colors, spacing } from '@/theme';
 
 /**
@@ -30,8 +30,6 @@ export default function PantryHome() {
     { search: search.trim() || undefined, locationId: locationId ?? undefined, limit: 50 },
     filtering,
   );
-  const adjust = useAdjustPantry();
-
   const refreshing =
     (locations.isRefetching && !locations.isLoading) || (pantry.isRefetching && !pantry.isLoading);
 
@@ -85,8 +83,9 @@ export default function PantryHome() {
           <PantryList
             items={pantry.data?.data ?? []}
             loading={pantry.isLoading}
-            onAdjust={(id, delta) => adjust.mutate({ id, delta })}
-            adjustingId={adjust.isPending ? adjust.variables?.id : undefined}
+            onEdit={(id) =>
+              router.push({ pathname: '/editar-producto', params: { pantryId: String(id) } })
+            }
           />
         ) : (
           <LocationGrid
@@ -141,13 +140,11 @@ function LocationGrid({
 function PantryList({
   items,
   loading,
-  onAdjust,
-  adjustingId,
+  onEdit,
 }: {
   items: import('@/api/pantry.api').PantryItem[];
   loading: boolean;
-  onAdjust: (id: number, delta: number) => void;
-  adjustingId?: number;
+  onEdit: (id: number) => void;
 }) {
   if (loading) return <ActivityIndicator color={colors.brand} style={styles.loader} />;
 
@@ -162,12 +159,7 @@ function PantryList({
   return (
     <View style={styles.list}>
       {items.map((item) => (
-        <PantryItemRow
-          key={item.id}
-          item={item}
-          adjusting={adjustingId === item.id}
-          onAdjust={(delta) => onAdjust(item.id, delta)}
-        />
+        <PantryItemRow key={item.id} item={item} onEdit={() => onEdit(item.id)} />
       ))}
     </View>
   );

@@ -37,11 +37,6 @@ export function listPantry(filters: PantryFilters = {}) {
   return api<Paginated<PantryItem>>(`/pantry${qs ? `?${qs}` : ''}`);
 }
 
-/** Ajuste incremental de stock (+1 al reponer, −1 al consumir). */
-export function adjustPantry(id: number, delta: number) {
-  return api<PantryItem>(`/pantry/${id}/adjust`, { method: 'POST', body: { delta } });
-}
-
 export interface AddPantryInput {
   productId: number;
   cantidad: number;
@@ -53,4 +48,19 @@ export interface AddPantryInput {
 /** Suma un producto del catálogo a la despensa con su stock inicial. */
 export function addPantryItem(input: AddPantryInput) {
   return api<PantryItem>('/pantry', { method: 'POST', body: input });
+}
+
+/** Un ítem puntual con su producto y ubicación (pantalla de edición). */
+export function getPantryItem(id: number) {
+  return api<PantryItem>(`/pantry/${id}`);
+}
+
+export interface UpdatePantryInput {
+  cantidad?: number;
+  cantidadMinima?: number;
+  fechaVencimiento?: string | null;
+}
+
+export function updatePantryItem(id: number, input: UpdatePantryInput) {
+  return api<PantryItem>(`/pantry/${id}`, { method: 'PATCH', body: input });
 }

@@ -7,6 +7,10 @@ export const list = asyncHandler(async (req, res) => {
   res.json(await service.list(req.auth!.householdId, q));
 });
 
+export const getById = asyncHandler(async (req, res) => {
+  res.json(await service.getById(req.auth!.householdId, Number(req.params.id)));
+});
+
 export const add = asyncHandler(async (req, res) => {
   res.status(201).json(await service.add(req.auth!.householdId, req.body));
 });

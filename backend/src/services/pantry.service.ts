@@ -96,6 +96,22 @@ export async function list(householdId: number, q: ListPantryQuery) {
   return buildPage(rows, count, page, limit);
 }
 
+/** Un ítem puntual, con su producto y ubicación (para la pantalla de edición). */
+export async function getById(householdId: number, id: number) {
+  const item = await PantryItem.findOne({
+    where: { id, householdId },
+    include: [
+      {
+        model: Product,
+        as: 'product',
+        include: [{ model: Location, as: 'location', attributes: ['id', 'nombre', 'icono'] }],
+      },
+    ],
+  });
+  if (!item) throw AppError.notFound('Ítem de despensa no encontrado');
+  return item;
+}
+
 export async function add(householdId: number, input: AddPantryInput) {
   return sequelize.transaction(async (t) => {
     const product = await Product.findOne({
@@ -131,7 +147,20 @@ export async function add(householdId: number, input: AddPantryInput) {
 export async function update(householdId: number, id: number, input: UpdatePantryInput) {
   return sequelize.transaction(async (t) => {
     const item = await findOwned(householdId, id, t);
+    const before = item.cantidad;
+
     await item.update(input, { transaction: t });
+
+    // Bajar la cantidad desde la edición también es consumo: si no se registra
+    // acá, el historial (y la predicción que se apoya en él) queda incompleto.
+    const consumed = before - item.cantidad;
+    if (consumed > 0) {
+      await ConsumptionLog.create(
+        { householdId, productId: item.productId, cantidad: consumed },
+        { transaction: t },
+      );
+    }
+
     await reconcileAutoSuggestion(item, t);
     return item;
   });

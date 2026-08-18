@@ -182,7 +182,25 @@ o el contenedor no levanta y se sigue viendo el bundle viejo.
 - Verificado end-to-end: alta de "Manteca" (2, mín 1, Heladera) → el contador de
   Heladera pasó de 3 a 4 y la pantalla volvió sola a la despensa.
 
-**Decisiones e items abiertos de esta pantalla:**
+### Frontend — editar producto ✅
+- [x] En la lista de una ubicación, cada producto **se toca para editar** y abre
+      el mismo formulario del alta, precargado (`(tabs)/editar-producto.tsx`).
+- [x] Se **quitó el `−/+` de la lista**: cambiaba el stock con un solo toque y era
+      fácil modificarlo sin querer. Ahora la cantidad se muestra como dato (con
+      ícono de lápiz) y se cambia en el formulario, que deja revisar antes de
+      guardar.
+- [x] `ProductForm` compartido por alta y edición, así los dos flujos son iguales.
+- [x] Backend: `GET /api/pantry/:id` (faltaba para precargar el formulario).
+- [x] **`PATCH /pantry/:id` ahora registra `ConsumptionLog`** cuando baja la
+      cantidad. Antes solo lo hacía `adjust` (el del `−/+`), así que al cambiar a
+      edición por formulario se habría perdido el historial de consumo — la base
+      de la predicción del backlog. +3 tests (18/18).
+- Verificado: editar Manteca de 2 → 1 guardó el cambio, disparó la sugerencia
+  automática de compra y quedó registrado en `consumption_logs`.
+- El endpoint `POST /pantry/:id/adjust` sigue en el backend (con sus tests) por si
+  más adelante se suma un gesto rápido tipo swipe para descontar.
+
+**Decisiones e items abiertos del alta/edición:**
 - El diseño rotula el desplegable como "Categoría" con ejemplo "Lácteos y
   derivados", pero quedó como **"Ubicación"** por la decisión de unificar ambos
   conceptos. Si se quisieran las dos cosas, hay que reabrir esa decisión.
