@@ -316,10 +316,13 @@ POST   /api/auth/register              (crea usuario + hogar + 6 ubicaciones)
 POST   /api/auth/login
 POST   /api/auth/refresh
 GET    /api/auth/me                    usuario autenticado (restaurar sesión)
+PATCH  /api/auth/me                    editar nombre/apellido/email/teléfono
 
 GET    /api/household                  datos del hogar + miembros
-POST   /api/household/invite           invitar/compartir (código o email)
-POST   /api/household/join             unirse con código
+GET    /api/household/invitations      invitaciones pendientes del hogar
+POST   /api/household/invitations      invitar por email → devuelve código
+DELETE /api/household/invitations/:id  cancelar una invitación pendiente
+POST   /api/household/invitations/accept  unirse con el código
 
 GET    /api/categories                 CRUD categorías
 POST   /api/categories

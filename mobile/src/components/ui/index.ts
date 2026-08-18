@@ -30,5 +30,7 @@ export { Fab } from './Fab';
 export type { FabProps } from './Fab';
 export { LocationIcon } from './LocationIcon';
 export type { LocationIconName, LocationIconProps } from './LocationIcon';
+export { ScreenHeader } from './ScreenHeader';
+export type { ScreenHeaderProps } from './ScreenHeader';
 export { Screen } from './Screen';
 export type { ScreenProps } from './Screen';

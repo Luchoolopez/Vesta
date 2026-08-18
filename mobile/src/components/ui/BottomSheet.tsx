@@ -36,47 +36,75 @@ export type BottomSheetProps = {
  *   el teclado no tape los campos; `keyboardShouldPersistTaps="handled"` para
  *   que los botones sigan funcionando sin cerrar el teclado primero.
  */
+/**
+ * En web no hay driver nativo: si se pide, la animación puede no completarse y
+ * el callback que desmonta la hoja nunca corre (quedaba pegada en pantalla).
+ */
+const USA_DRIVER_NATIVO = Platform.OS !== 'web';
+
+/** Duración de la animación de apertura/cierre, en ms. */
+const DURACION_CIERRE = 200;
+
 export function BottomSheet({ visible, onClose, title, children }: BottomSheetProps) {
   // Controla si el componente está montado (se desmonta DESPUÉS de la animación de cierre).
   const [mounted, setMounted] = useState(false);
   const translateY = useRef(new Animated.Value(400)).current;
   const backdropOpacity = useRef(new Animated.Value(0)).current;
 
+  // Solo se anima el cierre si la hoja llegó a abrirse alguna vez.
+  const seAbrioAlgunaVez = useRef(false);
+
   useEffect(() => {
     if (visible) {
+      seAbrioAlgunaVez.current = true;
       setMounted(true);
       Animated.parallel([
         Animated.spring(translateY, {
           toValue: 0,
-          useNativeDriver: true,
+          useNativeDriver: USA_DRIVER_NATIVO,
           tension: 65,
           friction: 11,
         }),
         Animated.timing(backdropOpacity, {
           toValue: 1,
-          duration: 200,
-          useNativeDriver: true,
+          duration: DURACION_CIERRE,
+          useNativeDriver: USA_DRIVER_NATIVO,
         }),
       ]).start();
-    } else if (mounted) {
-      Keyboard.dismiss();
-      Animated.parallel([
-        Animated.timing(translateY, {
-          toValue: 400,
-          duration: 200,
-          useNativeDriver: true,
-        }),
-        Animated.timing(backdropOpacity, {
-          toValue: 0,
-          duration: 200,
-          useNativeDriver: true,
-        }),
-      ]).start(() => {
-        // Desmontar solo cuando la animación de salida terminó.
-        setMounted(false);
-      });
+      return;
     }
-  }, [visible, mounted, translateY, backdropOpacity]);
+
+    if (!seAbrioAlgunaVez.current) return;
+
+    // Ojo: `mounted` NO va en las dependencias. Estaba, y como el efecto lo
+    // modifica adentro, se reentraba a sí mismo.
+    let cancelado = false;
+    const desmontar = () => {
+      if (!cancelado) setMounted(false);
+    };
+    Animated.parallel([
+      Animated.timing(translateY, {
+        toValue: 400,
+        duration: DURACION_CIERRE,
+        useNativeDriver: USA_DRIVER_NATIVO,
+      }),
+      Animated.timing(backdropOpacity, {
+        toValue: 0,
+        duration: DURACION_CIERRE,
+        useNativeDriver: USA_DRIVER_NATIVO,
+      }),
+    ]).start(desmontar);
+
+    // Respaldo: si el callback de la animación no llega (pasa en web), la hoja
+    // se desmonta igual. Sin esto quedaba pegada aunque el estado ya fuera false.
+    const respaldo = setTimeout(desmontar, DURACION_CIERRE + 80);
+    Keyboard.dismiss();
+
+    return () => {
+      cancelado = true;
+      clearTimeout(respaldo);
+    };
+  }, [visible, translateY, backdropOpacity]);
 
   const handleClose = useCallback(() => {
     Keyboard.dismiss();

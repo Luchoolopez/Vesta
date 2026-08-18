@@ -1,22 +1,30 @@
 import { useState } from 'react';
-import { ActivityIndicator, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
-import { LocationCard } from '@/components/pantry/LocationCard';
+import { Trash2 } from 'lucide-react-native';
+import { LocationRow } from '@/components/pantry/LocationRow';
+import { LocationSheet } from '@/components/pantry/LocationSheet';
 import { PantryHeader } from '@/components/pantry/PantryHeader';
 import { PantryItemRow } from '@/components/pantry/PantryItemRow';
-import { Chip, Fab, LocationIcon, Screen, SearchBar, Text } from '@/components/ui';
+import { BottomSheet, Chip, ConfirmDialog, Fab, LocationIcon, Screen, SearchBar, Text } from '@/components/ui';
 import { useHousehold } from '@/hooks/useHousehold';
-import { useLocations } from '@/hooks/useLocations';
+import {
+  useCreateLocation,
+  useDeleteLocation,
+  useLocations,
+  useUpdateLocation,
+} from '@/hooks/useLocations';
 import { usePantry } from '@/hooks/usePantry';
-import { colors, spacing } from '@/theme';
+import { ApiError } from '@/api/client';
+import type { IconoUbicacion, Location } from '@/api/location.api';
+import { colors, fonts, fontSizes, radii, sizes, spacing } from '@/theme';
 
 /**
  * Despensa (pantry-home).
  *
  * Dos estados:
- * - Sin filtros → grid de ubicaciones con su contador (lo que muestra el diseño).
- * - Con búsqueda o ubicación elegida → lista de productos de ese recorte, con
- *   el control −/+ para descontar o reponer stock.
+ * - Sin filtros → lista de ubicaciones con su contador (lo que muestra el diseño).
+ * - Con búsqueda o ubicación elegida → productos de ese recorte.
  */
 export default function PantryHome() {
   const [search, setSearch] = useState('');
@@ -30,12 +38,51 @@ export default function PantryHome() {
     { search: search.trim() || undefined, locationId: locationId ?? undefined, limit: 50 },
     filtering,
   );
+
+  // Alta / edición / borrado de ubicaciones
+  const createLocation = useCreateLocation();
+  const updateLocation = useUpdateLocation();
+  const deleteLocation = useDeleteLocation();
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const [editando, setEditando] = useState<Location | null>(null);
+  const [opciones, setOpciones] = useState<Location | null>(null);
+  const [aBorrar, setABorrar] = useState<Location | null>(null);
+  const [errorUbicacion, setErrorUbicacion] = useState<string | null>(null);
+
   const refreshing =
     (locations.isRefetching && !locations.isLoading) || (pantry.isRefetching && !pantry.isLoading);
 
   const onRefresh = () => {
     void locations.refetch();
     if (filtering) void pantry.refetch();
+  };
+
+  const abrirNueva = () => {
+    setEditando(null);
+    setErrorUbicacion(null);
+    setSheetOpen(true);
+  };
+
+  const guardarUbicacion = async (values: { nombre: string; icono: IconoUbicacion }) => {
+    setErrorUbicacion(null);
+    try {
+      if (editando) {
+        await updateLocation.mutateAsync({ id: editando.id, ...values });
+      } else {
+        await createLocation.mutateAsync(values);
+      }
+      setSheetOpen(false);
+      setEditando(null);
+    } catch (err) {
+      setErrorUbicacion(err instanceof ApiError ? err.message : 'No pudimos guardar la ubicación');
+    }
+  };
+
+  const borrarUbicacion = async () => {
+    if (!aBorrar) return;
+    await deleteLocation.mutateAsync(aBorrar.id);
+    if (locationId === aBorrar.id) setLocationId(null);
+    setABorrar(null);
   };
 
   return (
@@ -50,6 +97,23 @@ export default function PantryHome() {
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.brand} />
         }
       >
+        <View style={styles.sectionHeader}>
+          <View style={styles.sectionTitleBlock}>
+            <Text style={styles.sectionTitle}>Mis Ubicaciones</Text>
+            <Text style={styles.sectionSubtitle}>
+              Organizá tus productos por donde los guardás
+            </Text>
+          </View>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Nueva ubicación"
+            onPress={abrirNueva}
+            style={({ pressed }) => [styles.addLocation, pressed && styles.pressed]}
+          >
+            <Text style={styles.addLocationText}>+</Text>
+          </Pressable>
+        </View>
+
         <SearchBar value={search} onChangeText={setSearch} />
 
         <ScrollView
@@ -68,7 +132,7 @@ export default function PantryHome() {
                 icon={
                   <LocationIcon
                     name={loc.icono}
-                    size={16}
+                    size={sizes.iconSm}
                     color={selected ? colors.textOnBrand : colors.text}
                   />
                 }
@@ -87,11 +151,21 @@ export default function PantryHome() {
               router.push({ pathname: '/editar-producto', params: { pantryId: String(id) } })
             }
           />
+        ) : (locations.data ?? []).length === 0 ? (
+          <Text variant="caption" style={styles.empty}>
+            Todavía no tenés ubicaciones. Creá una con el botón + para empezar a cargar productos.
+          </Text>
         ) : (
-          <LocationGrid
-            locations={locations.data ?? []}
-            onSelect={(id) => setLocationId(id)}
-          />
+          <View style={styles.list}>
+            {locations.data?.map((loc) => (
+              <LocationRow
+                key={loc.id}
+                location={loc}
+                onPress={() => setLocationId(loc.id)}
+                onOptions={() => setOpciones(loc)}
+              />
+            ))}
+          </View>
         )}
       </ScrollView>
 
@@ -101,39 +175,68 @@ export default function PantryHome() {
           onPress={() =>
             router.push({
               pathname: '/nuevo-producto',
-              // Si hay una ubicación filtrada, viene preseleccionada en el alta.
               params: locationId ? { locationId: String(locationId) } : undefined,
             })
           }
         />
       </View>
+
+      <LocationSheet
+        visible={sheetOpen}
+        location={editando}
+        onClose={() => {
+          setSheetOpen(false);
+          setEditando(null);
+        }}
+        onSubmit={guardarUbicacion}
+        saving={createLocation.isPending || updateLocation.isPending}
+        error={errorUbicacion}
+      />
+
+      {/* Menú de la ubicación tocando "⋯" */}
+      <BottomSheet
+        visible={opciones !== null}
+        onClose={() => setOpciones(null)}
+        title={opciones?.nombre}
+      >
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => {
+            setEditando(opciones);
+            setOpciones(null);
+            setErrorUbicacion(null);
+            setSheetOpen(true);
+          }}
+          style={({ pressed }) => [styles.menuItem, pressed && styles.pressed]}
+        >
+          <Text variant="body">Editar ubicación</Text>
+        </Pressable>
+
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => {
+            setABorrar(opciones);
+            setOpciones(null);
+          }}
+          style={({ pressed }) => [styles.menuItem, pressed && styles.pressed]}
+        >
+          <Text variant="body" color={colors.danger}>
+            Eliminar ubicación
+          </Text>
+        </Pressable>
+      </BottomSheet>
+
+      <ConfirmDialog
+        visible={aBorrar !== null}
+        destructive
+        icon={<Trash2 size={sizes.iconLg} color={colors.danger} />}
+        title={`¿Eliminar ${aBorrar?.nombre}?`}
+        message="Los productos que tenga quedan sin ubicación, no se borran."
+        loading={deleteLocation.isPending}
+        onConfirm={borrarUbicacion}
+        onCancel={() => setABorrar(null)}
+      />
     </Screen>
-  );
-}
-
-function LocationGrid({
-  locations,
-  onSelect,
-}: {
-  locations: import('@/api/location.api').Location[];
-  onSelect: (id: number) => void;
-}) {
-  if (locations.length === 0) {
-    return (
-      <Text variant="caption" style={styles.empty}>
-        Todavía no tenés ubicaciones. Creá una para empezar a cargar productos.
-      </Text>
-    );
-  }
-
-  return (
-    <View style={styles.grid}>
-      {locations.map((loc) => (
-        <View key={loc.id} style={styles.gridItem}>
-          <LocationCard location={loc} onPress={() => onSelect(loc.id)} />
-        </View>
-      ))}
-    </View>
   );
 }
 
@@ -169,23 +272,49 @@ const styles = StyleSheet.create({
   content: {
     paddingHorizontal: spacing.screen,
     paddingTop: spacing.xl,
-    // Aire para que el FAB no tape la última tarjeta.
+    // Aire para que el FAB no tape la última fila.
     paddingBottom: 96,
     gap: spacing.xl,
+  },
+  sectionHeader: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+    gap: spacing.xl,
+  },
+  sectionTitleBlock: {
+    flex: 1,
+    gap: spacing.xxs,
+  },
+  sectionTitle: {
+    fontFamily: fonts.bodyBold,
+    fontSize: fontSizes.base,
+    color: colors.text,
+  },
+  sectionSubtitle: {
+    fontFamily: fonts.bodyRegular,
+    fontSize: fontSizes.badge,
+    color: colors.textSoft,
+  },
+  addLocation: {
+    width: sizes.iconBox,
+    height: sizes.iconBox,
+    borderRadius: radii.button,
+    backgroundColor: colors.brand,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  addLocationText: {
+    fontFamily: fonts.bodyBold,
+    fontSize: fontSizes.lg,
+    color: colors.textOnBrand,
+  },
+  pressed: {
+    opacity: 0.75,
   },
   chips: {
     gap: spacing.md,
     paddingRight: spacing.screen,
-  },
-  grid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: spacing.xl,
-  },
-  gridItem: {
-    // Dos columnas con 12 de gap.
-    width: '48%',
-    flexGrow: 1,
   },
   list: {
     gap: spacing.xl,
@@ -201,5 +330,8 @@ const styles = StyleSheet.create({
     position: 'absolute',
     right: spacing.screen,
     bottom: spacing.screen,
+  },
+  menuItem: {
+    paddingVertical: spacing.xl,
   },
 });

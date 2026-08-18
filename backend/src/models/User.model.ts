@@ -18,6 +18,9 @@ export class User extends Model<InferAttributes<User>, InferCreationAttributes<U
   declare email: string;
   declare passwordHash: string;
   declare nombre: string;
+  declare apellido: CreationOptional<string | null>;
+  declare telefono: CreationOptional<string | null>;
+  declare avatarUrl: CreationOptional<string | null>;
   declare rolHogar: CreationOptional<RolHogar>;
   declare refreshToken: CreationOptional<string | null>;
   declare readonly createdAt: CreationOptional<Date>;
@@ -34,6 +37,9 @@ User.init(
     email: { type: DataTypes.STRING(180), allowNull: false, unique: true },
     passwordHash: { type: DataTypes.STRING(255), allowNull: false },
     nombre: { type: DataTypes.STRING(120), allowNull: false },
+    apellido: { type: DataTypes.STRING(120), allowNull: true },
+    telefono: { type: DataTypes.STRING(40), allowNull: true },
+    avatarUrl: { type: DataTypes.STRING(500), allowNull: true },
     rolHogar: {
       type: DataTypes.ENUM('owner', 'member'),
       allowNull: false,

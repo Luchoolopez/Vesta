@@ -2,7 +2,7 @@ import { sequelize, Household, User, Location } from '../models/index.js';
 import { hashPassword, comparePassword } from '../utils/password.handle.js';
 import { signAccessToken, signRefreshToken, verifyRefreshToken } from '../utils/jwt.handle.js';
 import { AppError } from '../utils/app.error.js';
-import type { LoginInput, RegisterInput } from '../validations/auth.validation.js';
+import type { LoginInput, RegisterInput, UpdateMeInput } from '../validations/auth.validation.js';
 
 /** Ubicaciones con las que arranca todo hogar nuevo (las del diseño). */
 const UBICACIONES_POR_DEFECTO = [
@@ -17,6 +17,9 @@ const UBICACIONES_POR_DEFECTO = [
 interface PublicUser {
   id: number;
   nombre: string;
+  apellido: string | null;
+  telefono: string | null;
+  avatarUrl: string | null;
   email: string;
   householdId: number;
   rolHogar: string;
@@ -26,6 +29,9 @@ function toPublic(user: User): PublicUser {
   return {
     id: user.id,
     nombre: user.nombre,
+    apellido: user.apellido ?? null,
+    telefono: user.telefono ?? null,
+    avatarUrl: user.avatarUrl ?? null,
     email: user.email,
     householdId: user.householdId,
     rolHogar: user.rolHogar,
@@ -112,6 +118,20 @@ export async function refresh(refreshToken: string) {
   await user.save();
 
   return { user: toPublic(user), ...tokens };
+}
+
+/** Actualiza los datos personales del usuario. */
+export async function updateMe(userId: number, input: UpdateMeInput) {
+  const user = await User.findByPk(userId);
+  if (!user) throw AppError.unauthorized('Usuario no encontrado');
+
+  if (input.email && input.email !== user.email) {
+    const enUso = await User.findOne({ where: { email: input.email } });
+    if (enUso) throw AppError.badRequest('Ese email ya está registrado');
+  }
+
+  await user.update(input);
+  return toPublic(user);
 }
 
 /** Datos del usuario autenticado (para restaurar la sesión en la app). */

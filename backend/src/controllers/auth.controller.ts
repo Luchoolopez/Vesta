@@ -19,3 +19,7 @@ export const refresh = asyncHandler(async (req, res) => {
 export const me = asyncHandler(async (req, res) => {
   res.json(await authService.me(req.auth!.userId));
 });
+
+export const updateMe = asyncHandler(async (req, res) => {
+  res.json(await authService.updateMe(req.auth!.userId, req.body));
+});

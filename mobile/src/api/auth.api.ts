@@ -3,6 +3,9 @@ import { api, type Tokens } from './client';
 export interface User {
   id: number;
   nombre: string;
+  apellido: string | null;
+  telefono: string | null;
+  avatarUrl: string | null;
   email: string;
   householdId: number;
   rolHogar: 'owner' | 'member';
@@ -26,6 +29,18 @@ export function register(nombre: string, email: string, password: string) {
   });
 }
 
+export interface UpdateMeInput {
+  nombre?: string;
+  apellido?: string | null;
+  telefono?: string | null;
+  email?: string;
+}
+
+/** Guarda los datos personales del usuario. */
+export function updateMe(input: UpdateMeInput) {
+  return api<User>('/auth/me', { method: 'PATCH', body: input });
+}
+
 /** Usuario autenticado; sirve para restaurar la sesión al abrir la app. */
 export function me() {
   return api<User>('/auth/me');
@@ -39,4 +54,30 @@ export interface Household {
 
 export function getHousehold() {
   return api<Household>('/household');
+}
+
+export interface Invitation {
+  id: number;
+  email: string;
+  /** Código que la persona invitada usa para unirse. */
+  codigo: string;
+  estado: 'pendiente' | 'aceptada' | 'cancelada';
+  expiraEn: string;
+  vencida: boolean;
+}
+
+export function getInvitations() {
+  return api<Invitation[]>('/household/invitations');
+}
+
+export function invite(email: string) {
+  return api<Invitation>('/household/invitations', { method: 'POST', body: { email } });
+}
+
+export function cancelInvitation(id: number) {
+  return api<Invitation>(`/household/invitations/${id}`, { method: 'DELETE' });
+}
+
+export function acceptInvitation(codigo: string) {
+  return api<Household>('/household/invitations/accept', { method: 'POST', body: { codigo } });
 }

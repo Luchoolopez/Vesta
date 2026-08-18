@@ -341,15 +341,67 @@ la IA no genera). Va la **dificultad**, que sí tenemos y aporta información re
 comprar" son candidatos naturales a un botón "agregar a la lista"; el endpoint ya
 existe (`POST /shopping`).
 
+### Rediseño de Figma (2026-08-18) — EN CURSO
+El diseño se actualizó: `pantry-home` cambió y hay 2 pantallas nuevas.
+
+**Hecho:**
+- [x] `pantry-home` rediseñada: encabezado "Mis Ubicaciones" con subtítulo y botón
+      `+`, ubicaciones en **lista vertical** (filas sin borde) con botón `⋯` por fila.
+- [x] CRUD de ubicaciones en la app (`LocationSheet` con selector de ícono,
+      menú de opciones, confirmación de borrado). El backend ya lo soportaba.
+- [x] Token `textSoft` (#6b7280) para los subtítulos de sección.
+- Verificado: la lista renderiza y **crear una ubicación funciona** (se creó
+  "Alacena" y apareció en la lista).
+
+**🐛 BUG RESUELTO — la hoja inferior no se cerraba.** El `BottomSheet` se mejoró
+con animación de entrada/salida y se desmonta al terminar la animación. En web el
+callback de `Animated...start(cb)` no llegaba, así que `mounted` nunca pasaba a
+false: el estado se cerraba pero la hoja seguía en pantalla. Tres correcciones:
+1. `mounted` salió de las dependencias del `useEffect` (el efecto lo modifica
+   adentro y se reentraba a sí mismo).
+2. `useNativeDriver` ahora es `Platform.OS !== 'web'` (en web no existe).
+3. **Respaldo por tiempo**: si el callback no llega, un `setTimeout` desmonta
+   igual. Es lo que finalmente destrabó el caso.
+- Diagnóstico clave: se imprimió el estado en pantalla y se vio que `sheetOpen`
+  **sí** pasaba a false — eso descartó el manejo de eventos y apuntó al desmontaje.
+- Verificado: abre/cierra dos veces seguidas, crear ubicación cierra la hoja y el
+  menú `⋯` abre bien.
+
+**Pendiente del rediseño:**
+- [ ] `fab-camera`: botón de cámara elevado en el centro de la bottom nav.
+- [ ] `profile-settings-private` (`22:59`) — pantalla nueva.
+- [ ] `invite-member` (`22:9`) — pantalla nueva; el backend **no tiene**
+      endpoints de invitación (hoy solo `GET /household`).
+
 ### Frontend — Pantallas pendientes
-- [ ] profile-settings (`2:490`) con el diseño real — hoy es una versión propia
 - [ ] notifications (`2:440`) — requiere endpoint de vencimientos
-- [ ] profile-settings (`2:490`) con el diseño real · notifications (`2:440`)
 
 **Gaps diseño ↔ backend detectados:**
 - ✅ resuelto: Category→Location + `productCount` + `icono` + ubicaciones por defecto.
-- [ ] `User.avatarUrl` no existe (el diseño muestra avatar).
+- ✅ resuelto: perfil editable — `User` ganó `apellido`, `telefono` y `avatarUrl`,
+  más `PATCH /api/auth/me`.
+- ✅ resuelto: invitaciones de hogar — modelo `HouseholdInvitation` + endpoints
+  `GET/POST/DELETE /api/household/invitations` y `POST .../accept`.
+- [ ] `avatarUrl` existe como columna pero **nadie la carga**: falta subida de
+  imagen (elegir dónde se guardan los archivos). Hoy el avatar muestra iniciales.
+- [ ] La invitación **no manda mail** (no hay proveedor SMTP configurado): se
+  genera un código de 8 caracteres para compartir a mano. Al conectar un
+  proveedor no cambia nada más, solo se manda ese mismo código.
+- [ ] Aceptar una invitación **mueve** al usuario de hogar; el hogar viejo queda
+  sin miembros pero con su despensa (no se borra nada). Definir qué queremos.
+- [ ] Falta pantalla para **usar** un código (unirse a un hogar). Hoy el endpoint
+  `POST /api/household/invitations/accept` existe pero no hay UI que lo llame.
 - [ ] Pantalla `notifications` no tiene endpoint (era post-MVP: vencimientos).
+
+### Rediseños de Figma aplicados (sesión del 18/08)
+- ✅ `profile-settings-private` (`22:59`) — perfil editable real.
+- ✅ `invite-member` (`22:9`) — alta de invitación + miembros + pendientes.
+- ✅ Etiquetas de la bottom nav: "Pantry"→**Alacena**, "Recetas AI"→**Recetas**.
+- ✅ `ScreenHeader` pasó a `components/ui` con el back en caja (32px, borde,
+  chevron), como en los rediseños. Se propaga a alta/edición/receta/escanear.
+- ℹ️ El botón de invitar (`UserPlus` en el header de perfil) **no está en ningún
+  diseño**: lo agregué porque si no, a `invite-member` no se llega desde ningún
+  lado. Si preferís otra entrada, se cambia.
 
 ---
 
@@ -359,9 +411,9 @@ existe (`POST /shopping`).
    Escanear → autocompletar nombre/categoría/imagen/nutrición. Baja la fricción
    de carga de ~30s a ~3s. Backend: `barcode.service` + `GET /api/products/barcode/:code`
    con cache. Mobile: `expo-camera` + pantalla `escanear`.
-2. **Hogar compartido (multi-usuario)** — el modelo `Household` ya está; falta
-   flujo de invitación/unión (código) + UI. Convierte la app en algo "viral"
-   dentro de una familia.
+2. **Hogar compartido (multi-usuario)** — ✅ backend + pantalla de invitación
+   listos (código de 8 caracteres). Falta: envío por email, pantalla para
+   ingresar el código, y decidir qué pasa con el hogar que se abandona.
 3. **Historial + predicción de consumo** — desde `ConsumptionLog`: "consumís 1
    leche cada 3 días" → "te quedás sin leche el jueves" → lista predictiva
    (`origen: 'prediccion'`). `prediction.service`.

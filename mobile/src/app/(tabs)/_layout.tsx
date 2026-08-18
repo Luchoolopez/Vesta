@@ -1,6 +1,7 @@
 import { Tabs } from 'expo-router';
 import { Archive, ShoppingCart, Sparkles, User } from 'lucide-react-native';
 
+import { CameraTabButton } from '@/components/CameraTabButton';
 import { colors, fonts, fontSizes, sizes } from '@/theme';
 
 /** Bottom nav del diseño: Pantry · Lista · Recetas AI · Perfil. */
@@ -25,7 +26,7 @@ export default function TabLayout() {
       <Tabs.Screen
         name="index"
         options={{
-          title: 'Pantry',
+          title: 'Alacena',
           tabBarIcon: ({ color }) => <Archive size={sizes.iconLg} color={color} />,
         }}
       />
@@ -36,10 +37,22 @@ export default function TabLayout() {
           tabBarIcon: ({ color }) => <ShoppingCart size={sizes.iconLg} color={color} />,
         }}
       />
+      {/*
+        Botón de cámara del centro de la barra. Es una pestaña más para ocupar
+        su lugar en la fila, pero se dibuja con `tabBarButton` para que
+        sobresalga y no muestre ícono ni etiqueta como las demás.
+      */}
+      <Tabs.Screen
+        name="escanear"
+        options={{
+          title: '',
+          tabBarButton: () => <CameraTabButton />,
+        }}
+      />
       <Tabs.Screen
         name="recetas"
         options={{
-          title: 'Recetas AI',
+          title: 'Recetas',
           tabBarIcon: ({ color }) => <Sparkles size={sizes.iconLg} color={color} />,
         }}
       />
@@ -58,6 +71,7 @@ export default function TabLayout() {
       <Tabs.Screen name="nuevo-producto" options={{ href: null }} />
       <Tabs.Screen name="editar-producto" options={{ href: null }} />
       <Tabs.Screen name="receta" options={{ href: null }} />
+      <Tabs.Screen name="invitar-miembro" options={{ href: null }} />
     </Tabs>
   );
 }

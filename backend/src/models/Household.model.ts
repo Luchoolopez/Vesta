@@ -4,8 +4,10 @@ import {
   type InferAttributes,
   type InferCreationAttributes,
   type CreationOptional,
+  type NonAttribute,
 } from 'sequelize';
 import { sequelize } from '../config/database.js';
+import type { User } from './User.model.js';
 
 /** Hogar: agrupa a los usuarios y toda la data (multi-usuario). */
 export class Household extends Model<
@@ -16,6 +18,9 @@ export class Household extends Model<
   declare nombre: string;
   declare readonly createdAt: CreationOptional<Date>;
   declare readonly updatedAt: CreationOptional<Date>;
+
+  // Asociación (se completa en models/index.ts)
+  declare members?: NonAttribute<User[]>;
 }
 
 Household.init(

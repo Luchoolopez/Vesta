@@ -1,6 +1,7 @@
 import { isDev } from '../config/config.js';
 import { sequelize } from '../config/database.js';
 import { Household } from './Household.model.js';
+import { HouseholdInvitation } from './HouseholdInvitation.model.js';
 import { User } from './User.model.js';
 import { Location } from './Location.model.js';
 import { Product } from './Product.model.js';
@@ -56,6 +57,13 @@ ConsumptionLog.belongsTo(Household, { foreignKey: 'householdId', as: 'household'
 Product.hasMany(ConsumptionLog, { foreignKey: 'productId', as: 'consumptionLogs', onDelete: 'CASCADE' });
 ConsumptionLog.belongsTo(Product, { foreignKey: 'productId', as: 'product' });
 
+Household.hasMany(HouseholdInvitation, {
+  foreignKey: 'householdId',
+  as: 'invitations',
+  onDelete: 'CASCADE',
+});
+HouseholdInvitation.belongsTo(Household, { foreignKey: 'householdId', as: 'household' });
+
 Household.hasMany(Recipe, { foreignKey: 'householdId', as: 'recipes', onDelete: 'CASCADE' });
 Recipe.belongsTo(Household, { foreignKey: 'householdId', as: 'household' });
 
@@ -67,6 +75,7 @@ export async function syncModels(): Promise<void> {
 export {
   sequelize,
   Household,
+  HouseholdInvitation,
   User,
   Location,
   Product,

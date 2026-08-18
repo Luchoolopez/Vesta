@@ -36,6 +36,8 @@ export const colors = {
   text: '#111827',
   /** Texto secundario (subtítulos, badges, tabs inactivos). */
   textMuted: '#4b5563',
+  /** Texto de apoyo, entre el secundario y el placeholder (subtítulos de sección). */
+  textSoft: '#6b7280',
   /** Placeholders e iconografía inactiva. */
   textSubtle: '#9ca3af',
   /** Texto sobre fondo de marca. */
@@ -124,6 +126,8 @@ export const radii = {
 
 /** Alturas fijas que define el diseño. */
 export const sizes = {
+  /** Botón cuadrado del encabezado (back). */
+  headerButton: 32,
   searchBar: 44,
   input: 52,
   button: 56,
@@ -153,6 +157,10 @@ export const shadows = {
   /** Botón primario. */
   button: {
     boxShadow: '0px 8px 8px rgba(85, 110, 93, 0.13)',
+  },
+  /** Tarjeta elevada (formularios). */
+  card: {
+    boxShadow: '0px 4px 6px rgba(17, 24, 39, 0.04)',
   },
   /** Botón de la sección de IA (naranja). */
   accentButton: {

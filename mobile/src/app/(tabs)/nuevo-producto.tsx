@@ -1,8 +1,7 @@
 import { useCallback, useState } from 'react';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { ProductForm, type ProductFormValues } from '@/components/product/ProductForm';
-import { ScreenHeader } from '@/components/product/ScreenHeader';
-import { Screen } from '@/components/ui';
+import { Screen, ScreenHeader } from '@/components/ui';
 import { useCreateProduct } from '@/hooks/useCreateProduct';
 import { ApiError } from '@/api/client';
 

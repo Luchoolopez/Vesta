@@ -19,3 +19,13 @@ export const refreshSchema = z.object({
 export type RegisterInput = z.infer<typeof registerSchema>;
 export type LoginInput = z.infer<typeof loginSchema>;
 export type RefreshInput = z.infer<typeof refreshSchema>;
+
+/** Edición del perfil. Todos los campos son opcionales (se manda lo que cambió). */
+export const updateMeSchema = z.object({
+  nombre: z.string().trim().min(1).max(120).optional(),
+  apellido: z.string().trim().max(120).nullable().optional(),
+  telefono: z.string().trim().max(40).nullable().optional(),
+  email: z.string().trim().toLowerCase().email('Email inválido').optional(),
+});
+
+export type UpdateMeInput = z.infer<typeof updateMeSchema>;
