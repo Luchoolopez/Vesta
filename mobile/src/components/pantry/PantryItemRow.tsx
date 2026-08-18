@@ -18,7 +18,9 @@ export type PantryItemRowProps = {
  * edita desde el formulario, que además deja revisar antes de guardar.
  */
 export function PantryItemRow({ item, onEdit }: PantryItemRowProps) {
-  const belowMin = item.cantidad <= item.cantidadMinima;
+  // Igual criterio que la regla del backend: hace falta reponer solo si está
+  // estrictamente por debajo del mínimo.
+  const belowMin = item.cantidad < item.cantidadMinima;
 
   return (
     <Card style={styles.card} onPress={onEdit}>

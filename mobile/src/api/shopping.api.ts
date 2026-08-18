@@ -41,6 +41,14 @@ export function updateShoppingItem(id: number, input: { comprado?: boolean; cant
   return api<ShoppingItem>(`/shopping/${id}`, { method: 'PATCH', body: input });
 }
 
+/**
+ * Confirma la compra: marca el ítem y, si `reponer`, suma lo comprado al stock.
+ * El backend lo hace en una sola transacción y recalcula la sugerencia.
+ */
+export function purchaseShoppingItem(id: number, input: { cantidad?: number; reponer: boolean }) {
+  return api<ShoppingItem>(`/shopping/${id}/purchase`, { method: 'POST', body: input });
+}
+
 export function removeShoppingItem(id: number) {
   return api<void>(`/shopping/${id}`, { method: 'DELETE' });
 }

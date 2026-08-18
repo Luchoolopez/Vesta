@@ -28,12 +28,18 @@ async function findOwned(householdId: number, id: number, t?: Transaction): Prom
 /**
  * Regla de negocio central: mantiene sincronizada la sugerencia automática de
  * la lista de compras según el stock vs el mínimo.
- * - Si el stock quedó <= mínimo y no hay ya una sugerencia `auto` pendiente → la crea.
- * - Si el stock volvió por encima del mínimo y había una sugerencia `auto` pendiente → la elimina.
+ * - Si el stock quedó **por debajo** del mínimo y no hay ya una sugerencia
+ *   `auto` pendiente → la crea.
+ * - Si el stock llegó al mínimo y había una sugerencia `auto` pendiente → la elimina.
  * Los ítems `manual` NUNCA se tocan.
+ *
+ * La comparación es estricta (`<`, no `<=`) a propósito: `cantidadMinima` es el
+ * piso que se quiere mantener, así que estar justo en el mínimo ya está bien.
+ * Con `<=`, un producto parado en su mínimo quedaba sugerido para siempre y
+ * volvía a la lista apenas se terminaba de comprar.
  */
-async function reconcileAutoSuggestion(item: PantryItem, t?: Transaction): Promise<void> {
-  const below = item.cantidad <= item.cantidadMinima;
+export async function reconcileAutoSuggestion(item: PantryItem, t?: Transaction): Promise<void> {
+  const below = item.cantidad < item.cantidadMinima;
   const existingAuto = await ShoppingListItem.findOne({
     where: {
       householdId: item.householdId,

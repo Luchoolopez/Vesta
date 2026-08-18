@@ -244,9 +244,26 @@ file watcher no vio los cambios sobre el bind mount de Windows. Ante un
 comportamiento que no coincide con el código, **reiniciar primero el contenedor**
 (`docker compose restart mobile`) y recién después investigar.
 
-**Items abiertos de esta pantalla:**
-- Marcar como comprado **no repone el stock** → lo cubre el diseño `11:113`
-  (confirm-purchase-restock), pendiente de implementar.
+### Frontend — comprado y reponer ✅ (diseño `11:113`)
+- [x] `ConfirmPurchaseSheet`: al tildar un ítem se pregunta si sumar lo comprado
+      al stock, con stepper de "cantidad real comprada" y dos salidas
+      ("Comprado y reponer" / "Solo tachar"). Destildar y los ítems sin producto
+      no preguntan, porque no hay stock que reponer.
+- [x] Backend `POST /shopping/:id/purchase` — **transaccional**: marca el ítem,
+      suma al stock y recalcula la sugerencia, todo junto.
+- [x] `Stepper` con variante `compact` (28px, sin marco) para el diseño de la hoja.
+- 5 tests nuevos de `shopping.service` (26/26) + 5/5 checks de API + verificado
+  en la app: stock a 3 y la lista sin pendientes.
+
+**🐛 Bug de la regla de negocio, encontrado con esta pantalla:** la sugerencia
+automática usaba `cantidad <= cantidadMinima`, así que un producto parado justo
+en su mínimo quedaba sugerido **para siempre**: comprabas los 3 que pedía, el
+stock llegaba a 3 y volvía a aparecer en la lista al instante. Ahora la
+comparación es estricta (`<`): el mínimo es el piso que se quiere mantener, así
+que estar en él ya está bien. Se actualizaron los tests y la etiqueta "Reponer"
+de la despensa para usar el mismo criterio.
+
+**Item abierto:**
 - Los ítems comprados se quedan en la lista → lo cubre el diseño `11:210`
   (shopping-list-purchased), pendiente de implementar.
 

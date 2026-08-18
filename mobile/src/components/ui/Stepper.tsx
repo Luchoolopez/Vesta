@@ -15,6 +15,8 @@ export type StepperProps = {
    * `muted` = marco gris con botones blancos (dentro de una hoja inferior).
    */
   tone?: FieldTone;
+  /** Sin marco ni ancho completo: para meterlo al lado de una etiqueta. */
+  compact?: boolean;
 };
 
 /** Stepper dentro del marco de campo. */
@@ -25,27 +27,25 @@ export function Stepper({
   max = 999,
   suffix,
   tone = 'surface',
+  compact = false,
 }: StepperProps) {
   const muted = tone === 'muted';
 
+  const btnStyle = [styles.btn, compact ? styles.btnCompact : null, muted && styles.btnMuted];
+
   return (
-    <View style={[styles.box, muted && styles.boxMuted]}>
+    <View style={[compact ? styles.boxCompact : styles.box, !compact && muted && styles.boxMuted]}>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel="Restar"
         disabled={value <= min}
         onPress={() => onChange(Math.max(min, value - 1))}
-        style={({ pressed }) => [
-          styles.btn,
-          muted && styles.btnMuted,
-          value <= min && styles.disabled,
-          pressed && styles.pressed,
-        ]}
+        style={({ pressed }) => [...btnStyle, value <= min && styles.disabled, pressed && styles.pressed]}
       >
         <Text style={styles.sign}>−</Text>
       </Pressable>
 
-      <Text style={[styles.value, muted && styles.valueMuted]}>
+      <Text style={[styles.value, (muted || compact) && styles.valueBold]}>
         {value}
         {suffix ? ` ${suffix}` : ''}
       </Text>
@@ -55,12 +55,7 @@ export function Stepper({
         accessibilityLabel="Sumar"
         disabled={value >= max}
         onPress={() => onChange(Math.min(max, value + 1))}
-        style={({ pressed }) => [
-          styles.btn,
-          muted && styles.btnMuted,
-          value >= max && styles.disabled,
-          pressed && styles.pressed,
-        ]}
+        style={({ pressed }) => [...btnStyle, value >= max && styles.disabled, pressed && styles.pressed]}
       >
         <Text style={styles.sign}>+</Text>
       </Pressable>
@@ -79,6 +74,12 @@ const styles = StyleSheet.create({
   boxMuted: {
     backgroundColor: colors.surfaceMuted,
   },
+  /** Solo la fila −/valor/+, para acompañar a una etiqueta. */
+  boxCompact: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xl,
+  },
   btn: {
     width: 36,
     height: 36,
@@ -86,6 +87,11 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surfaceMuted,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  btnCompact: {
+    width: 28,
+    height: 28,
+    borderRadius: radii.sm,
   },
   btnMuted: {
     backgroundColor: colors.surface,
@@ -108,7 +114,7 @@ const styles = StyleSheet.create({
     fontSize: fontSizes.md,
     color: colors.text,
   },
-  valueMuted: {
+  valueBold: {
     fontFamily: fonts.bodyBold,
   },
 });

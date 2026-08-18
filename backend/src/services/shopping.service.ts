@@ -1,6 +1,11 @@
-import { ShoppingListItem, Product, Location, PantryItem } from '../models/index.js';
+import { sequelize, ShoppingListItem, Product, Location, PantryItem } from '../models/index.js';
 import { AppError } from '../utils/app.error.js';
-import type { AddShoppingInput, UpdateShoppingInput } from '../validations/shopping.validation.js';
+import { reconcileAutoSuggestion } from './pantry.service.js';
+import type {
+  AddShoppingInput,
+  PurchaseInput,
+  UpdateShoppingInput,
+} from '../validations/shopping.validation.js';
 
 /**
  * La lista se agrupa por ubicación y cada ítem muestra "X en stock / min Y",
@@ -64,6 +69,55 @@ export async function addManual(householdId: number, input: AddShoppingInput) {
 export async function update(householdId: number, id: number, input: UpdateShoppingInput) {
   const item = await findOwned(householdId, id);
   return item.update(input);
+}
+
+/**
+ * Cierra el ciclo de la compra: marca el ítem como comprado y, si se pide,
+ * suma lo comprado al stock de la despensa.
+ *
+ * Va todo en una transacción porque son tres efectos que deben ir juntos:
+ * marcar el ítem, actualizar el stock y recalcular la sugerencia automática
+ * (si lo comprado no alcanza el mínimo, tiene que volver a sugerirse).
+ */
+export async function purchase(householdId: number, id: number, input: PurchaseInput) {
+  return sequelize.transaction(async (t) => {
+    const item = await ShoppingListItem.findOne({ where: { id, householdId }, transaction: t });
+    if (!item) throw AppError.notFound('Ítem de la lista no encontrado');
+
+    const cantidadComprada = input.cantidad ?? item.cantidad;
+
+    item.comprado = true;
+    item.cantidad = cantidadComprada;
+    await item.save({ transaction: t });
+
+    // Los ítems de texto libre no tienen producto, así que no hay stock que reponer.
+    if (input.reponer && item.productId) {
+      let pantryItem = await PantryItem.findOne({
+        where: { householdId, productId: item.productId },
+        transaction: t,
+      });
+
+      if (pantryItem) {
+        pantryItem.cantidad = pantryItem.cantidad + cantidadComprada;
+        await pantryItem.save({ transaction: t });
+      } else {
+        // El producto existía en el catálogo pero no en la despensa.
+        pantryItem = await PantryItem.create(
+          {
+            householdId,
+            productId: item.productId,
+            cantidad: cantidadComprada,
+            cantidadMinima: 0,
+          },
+          { transaction: t },
+        );
+      }
+
+      await reconcileAutoSuggestion(pantryItem, t);
+    }
+
+    return item;
+  });
 }
 
 export async function remove(householdId: number, id: number): Promise<void> {

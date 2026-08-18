@@ -2,9 +2,15 @@ import { useMemo, useState } from 'react';
 import { ActivityIndicator, LayoutAnimation, Pressable, RefreshControl, ScrollView, Share, StyleSheet, View } from 'react-native';
 import { Share2 } from 'lucide-react-native';
 import { AddManualSheet, type AddManualValues } from '@/components/shopping/AddManualSheet';
+import { ConfirmPurchaseSheet } from '@/components/shopping/ConfirmPurchaseSheet';
 import { ShoppingItemCard } from '@/components/shopping/ShoppingItemCard';
 import { Fab, Screen, Text } from '@/components/ui';
-import { useAddShoppingItem, useShopping, useToggleShoppingItem } from '@/hooks/useShopping';
+import {
+  useAddShoppingItem,
+  usePurchaseShoppingItem,
+  useShopping,
+  useToggleShoppingItem,
+} from '@/hooks/useShopping';
 import { ApiError } from '@/api/client';
 import type { ShoppingItem } from '@/api/shopping.api';
 import { colors, fonts, fontSizes, radii, sizes, spacing } from '@/theme';
@@ -33,9 +39,30 @@ export default function Lista() {
   const shopping = useShopping();
   const toggle = useToggleShoppingItem();
   const addItem = useAddShoppingItem();
+  const purchase = usePurchaseShoppingItem();
 
   const [sheetOpen, setSheetOpen] = useState(false);
   const [addError, setAddError] = useState<string | null>(null);
+  /** Ítem a confirmar como comprado (abre la hoja de reposición). */
+  const [confirming, setConfirming] = useState<ShoppingItem | null>(null);
+
+  /**
+   * Tildar pide confirmación para poder reponer el stock. Destildar (o un ítem
+   * sin producto, que no tiene stock que reponer) se resuelve directo.
+   */
+  const onToggleItem = (item: ShoppingItem) => {
+    if (item.comprado || !item.product) {
+      toggle.mutate({ id: item.id, comprado: !item.comprado });
+      return;
+    }
+    setConfirming(item);
+  };
+
+  const onConfirmPurchase = async (cantidad: number, reponer: boolean) => {
+    if (!confirming) return;
+    await purchase.mutateAsync({ id: confirming.id, cantidad, reponer });
+    setConfirming(null);
+  };
 
   const onAdd = async (values: AddManualValues) => {
     setAddError(null);
@@ -115,7 +142,7 @@ export default function Lista() {
                   item={item}
                   onToggle={() => {
                     LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
-                    toggle.mutate({ id: item.id, comprado: !item.comprado });
+                    onToggleItem(item);
                   }}
                 />
               ))}
@@ -134,6 +161,13 @@ export default function Lista() {
         onSubmit={onAdd}
         saving={addItem.isPending}
         error={addError}
+      />
+
+      <ConfirmPurchaseSheet
+        item={confirming}
+        onClose={() => setConfirming(null)}
+        onConfirm={onConfirmPurchase}
+        saving={purchase.isPending}
       />
     </Screen>
   );

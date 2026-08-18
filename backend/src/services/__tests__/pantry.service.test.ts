@@ -32,25 +32,31 @@ describe('pantry.service — regla de sugerencia automática', () => {
     expect(await autoCount()).toBe(0);
   });
 
-  it('consumir hasta el mínimo crea la sugerencia auto y registra el consumo', async () => {
+  it('quedarse justo en el mínimo NO sugiere', async () => {
+    // El mínimo es el piso que se quiere mantener: estar en él ya está bien.
     const item = await pantry.add(householdId, { productId, cantidad: 3, cantidadMinima: 2 });
-    await pantry.adjust(householdId, item.id, -1); // 3 → 2 (<= mínimo)
+    await pantry.adjust(householdId, item.id, -1); // 3 → 2 (= mínimo)
+    expect(await autoCount()).toBe(0);
+  });
+
+  it('bajar del mínimo crea la sugerencia auto y registra el consumo', async () => {
+    const item = await pantry.add(householdId, { productId, cantidad: 3, cantidadMinima: 2 });
+    await pantry.adjust(householdId, item.id, -2); // 3 → 1 (< mínimo)
     expect(await autoCount()).toBe(1);
     expect(await ConsumptionLog.count({ where: { householdId } })).toBe(1);
   });
 
   it('no duplica la sugerencia si se sigue consumiendo', async () => {
     const item = await pantry.add(householdId, { productId, cantidad: 3, cantidadMinima: 2 });
-    await pantry.adjust(householdId, item.id, -1); // 2
-    await pantry.adjust(householdId, item.id, -1); // 1
+    await pantry.adjust(householdId, item.id, -2); // 1
+    await pantry.adjust(householdId, item.id, -1); // 0
     expect(await autoCount()).toBe(1);
   });
 
-  it('reponer por encima del mínimo elimina la sugerencia auto', async () => {
-    // cantidad = mínimo → ya sugiere al agregar
-    const item = await pantry.add(householdId, { productId, cantidad: 2, cantidadMinima: 2 });
+  it('reponer hasta el mínimo elimina la sugerencia auto', async () => {
+    const item = await pantry.add(householdId, { productId, cantidad: 1, cantidadMinima: 2 });
     expect(await autoCount()).toBe(1);
-    await pantry.adjust(householdId, item.id, +5); // 7 > mínimo
+    await pantry.adjust(householdId, item.id, +1); // 2 = mínimo → alcanza
     expect(await autoCount()).toBe(0);
   });
 
@@ -64,7 +70,7 @@ describe('pantry.service — regla de sugerencia automática', () => {
       comprado: false,
       origen: 'manual',
     });
-    await pantry.adjust(householdId, item.id, -1); // crea auto
+    await pantry.adjust(householdId, item.id, -2); // 1 < mínimo → crea auto
     expect(await autoCount()).toBe(1);
     await pantry.adjust(householdId, item.id, +5); // elimina auto
     expect(await autoCount()).toBe(0);
@@ -85,10 +91,10 @@ describe('pantry.service — regla de sugerencia automática', () => {
   });
 
   it('la sugerencia nunca propone menos de 1', async () => {
-    // Stock igual al mínimo: falta 0, pero igual hay que comprar algo.
-    await pantry.add(householdId, { productId, cantidad: 2, cantidadMinima: 2 });
+    // Con mínimos fraccionados el redondeo podría dar 0; nunca debe proponer nada.
+    await pantry.add(householdId, { productId, cantidad: 1.5, cantidadMinima: 2 });
     const sugerencia = await ShoppingListItem.findOne({ where: { householdId, origen: 'auto' } });
-    expect(sugerencia?.cantidad).toBe(1);
+    expect(sugerencia!.cantidad).toBeGreaterThanOrEqual(1);
   });
 
   it('editar la cantidad hacia abajo también registra consumo', async () => {
