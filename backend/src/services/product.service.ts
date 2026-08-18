@@ -8,7 +8,7 @@ import type {
   ListProductsQuery,
 } from '../validations/product.validation.js';
 
-const withLocation = { model: Location, as: 'location', attributes: ['id', 'nombre'] };
+const withLocation = { model: Location, as: 'location', attributes: ['id', 'nombre', 'icono'] };
 
 async function assertLocation(householdId: number, locationId: number): Promise<void> {
   const location = await Location.findOne({ where: { id: locationId, householdId } });

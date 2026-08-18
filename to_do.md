@@ -139,9 +139,38 @@ listar modelos vigentes: `ai.models.list()`.
       campos. Sin dependencias nuevas: se descartó
       `react-native-keyboard-controller` porque no viene en Expo Go.
 
+### Frontend — pantry-home ✅
+- [x] **Despensa** (`(tabs)/index.tsx`): saludo con nombre del hogar + avatar,
+      buscador, chips de ubicación y grid 2×N con contador de productos.
+- [x] Estado filtrado (búsqueda o ubicación elegida) → lista de productos con
+      `QuantityStepper` −/+ que descuenta/repone stock contra el backend.
+- [x] **Bottom nav de 4 tabs** del diseño: Pantry · Lista · Recetas AI · Perfil.
+- [x] **Perfil** funcional (cuenta, hogar con miembros, cerrar sesión).
+      `Lista` y `Recetas AI` quedan como placeholders honestos.
+- [x] Backend: los listados de despensa/productos ahora incluyen el `icono` de la
+      ubicación (faltaba para pintar el ícono en cada fila).
+- Verificado end-to-end en el stack dockerizado: sesión restaurada sola, grid con
+  "3 productos", filtro por chip, y el `−` disparando la **regla de sugerencia
+  automática** (Leche pasó a 2 → se marcó "Reponer" y apareció en la lista de
+  compras con `origen: auto`).
+
+**⚠️ Lección de ruteo (Expo Router):** los grupos entre paréntesis NO agregan
+segmento, así que `app/index.tsx` y `app/(tabs)/index.tsx` colisionan (los dos
+son `"/"`) y la pantalla queda a medio montar **sin tirar error**. El gate de
+sesión va en `app/_layout.tsx` con `useSegments()` + `router.replace`, y el
+onboarding tiene su propia ruta `/onboarding`. Las screens condicionales
+(`{user ? <Stack.Screen/> : ...}`) **no** disparan la navegación por sí solas.
+
+**⚠️ Operativa con Docker en Windows:** tras renombrar o mover archivos de ruta,
+reiniciar el contenedor (`docker compose restart mobile`): el file watcher no ve
+esos cambios sobre el bind mount y quedan la caché de Metro y los tipos de ruta
+viejos. Además, verificar que no haya un `expo start` del host ocupando el 8081,
+o el contenedor no levanta y se sigue viendo el bundle viejo.
+
 ### Frontend — Pantallas (pendiente)
-- [ ] pantry-home · add-product · shopping-list · ai-recipes · recipe-detail
-- [ ] profile-settings · notifications (requiere endpoint nuevo)
+- [ ] add-product (`2:139`) — el FAB ya está pero todavía no abre nada
+- [ ] shopping-list (`2:210`) · ai-recipes (`2:279`) · recipe-detail (`2:342`)
+- [ ] profile-settings (`2:490`) con el diseño real · notifications (`2:440`)
 
 **Gaps diseño ↔ backend detectados:**
 - ✅ resuelto: Category→Location + `productCount` + `icono` + ubicaciones por defecto.

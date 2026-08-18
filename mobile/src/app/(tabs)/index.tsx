@@ -1,135 +1,164 @@
 import { useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
-import { router } from 'expo-router';
-import {
-  Badge,
-  Button,
-  Card,
-  Chip,
-  Fab,
-  IconBox,
-  Input,
-  LocationIcon,
-  Screen,
-  SearchBar,
-  Text,
-} from '@/components/ui';
-import { useAuth } from '@/context/AuthContext';
+import { ActivityIndicator, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { LocationCard } from '@/components/pantry/LocationCard';
+import { PantryHeader } from '@/components/pantry/PantryHeader';
+import { PantryItemRow } from '@/components/pantry/PantryItemRow';
+import { Chip, Fab, LocationIcon, Screen, SearchBar, Text } from '@/components/ui';
+import { useHousehold } from '@/hooks/useHousehold';
+import { useLocations } from '@/hooks/useLocations';
+import { useAdjustPantry, usePantry } from '@/hooks/usePantry';
 import { colors, spacing } from '@/theme';
 
-const UBICACIONES = [
-  { icono: 'fridge', nombre: 'Heladera', productCount: 12 },
-  { icono: 'pantry', nombre: 'Almacén', productCount: 8 },
-  { icono: 'freezer', nombre: 'Freezer', productCount: 6 },
-  { icono: 'produce', nombre: 'Frutas y Verduras', productCount: 9 },
-  { icono: 'spices', nombre: 'Especias', productCount: 7 },
-  { icono: 'other', nombre: 'Otros', productCount: 5 },
-];
-
 /**
- * Muestrario del design system de Vesta.
- * Sirve para verificar visualmente los tokens y componentes base antes de
- * construir las pantallas reales. Se reemplaza cuando lleguen las pantallas.
+ * Despensa (pantry-home).
+ *
+ * Dos estados:
+ * - Sin filtros → grid de ubicaciones con su contador (lo que muestra el diseño).
+ * - Con búsqueda o ubicación elegida → lista de productos de ese recorte, con
+ *   el control −/+ para descontar o reponer stock.
  */
-export default function DesignSystemShowcase() {
-  const [selected, setSelected] = useState('fridge');
-  const { user, signOut } = useAuth();
+export default function PantryHome() {
+  const [search, setSearch] = useState('');
+  const [locationId, setLocationId] = useState<number | null>(null);
 
-  const onSignOut = async () => {
-    await signOut();
-    router.replace('/(auth)/onboarding');
+  const household = useHousehold();
+  const locations = useLocations();
+
+  const filtering = search.trim().length > 0 || locationId !== null;
+  const pantry = usePantry(
+    { search: search.trim() || undefined, locationId: locationId ?? undefined, limit: 50 },
+    filtering,
+  );
+  const adjust = useAdjustPantry();
+
+  const refreshing =
+    (locations.isRefetching && !locations.isLoading) || (pantry.isRefetching && !pantry.isLoading);
+
+  const onRefresh = () => {
+    void locations.refetch();
+    if (filtering) void pantry.refetch();
   };
 
   return (
     <Screen edges={['top']}>
+      <PantryHeader householdName={household.data?.nombre} />
+
       <ScrollView
         contentContainerStyle={styles.content}
-        showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.brand} />
+        }
       >
-        <View style={styles.hero}>
-          <Text variant="wordmark">vesta</Text>
-          <Text variant="subtitle">Tu despensa, inteligente</Text>
-        </View>
+        <SearchBar value={search} onChangeText={setSearch} />
 
-        <Section title="Sesión">
-          <Text variant="caption">Hola, {user?.nombre ?? 'invitado'}</Text>
-          <Text variant="body">{user?.email ?? '—'}</Text>
-          <Button title="Cerrar sesión" variant="secondary" onPress={onSignOut} />
-        </Section>
-
-        <Section title="Tipografía">
-          <Text variant="title">Tu despensa</Text>
-          <Text variant="label">Correo electrónico</Text>
-          <Text variant="body">Texto de cuerpo (Outfit 15)</Text>
-          <Text variant="caption">Hola, Casa de Sofía</Text>
-        </Section>
-
-        <Section title="Botones">
-          <Button title="Iniciar sesión" onPress={() => {}} />
-          <Button title="Crear cuenta" variant="secondary" onPress={() => {}} />
-          <Button title="Cargando…" loading onPress={() => {}} />
-          <Button title="Deshabilitado" disabled onPress={() => {}} />
-        </Section>
-
-        <Section title="Campos">
-          <Input label="Correo electrónico" placeholder="hola@vesta.app" autoCapitalize="none" />
-          <Input label="Contraseña" placeholder="••••••••" secureToggle />
-          <Input label="Con error" placeholder="algo" error="Ese email ya está registrado" />
-          <SearchBar />
-        </Section>
-
-        <Section title="Chips de ubicación">
-          <View style={styles.row}>
-            {UBICACIONES.slice(0, 4).map((u) => (
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.chips}
+        >
+          {locations.data?.map((loc) => {
+            const selected = locationId === loc.id;
+            return (
               <Chip
-                key={u.icono}
-                label={u.nombre}
-                selected={selected === u.icono}
-                onPress={() => setSelected(u.icono)}
+                key={loc.id}
+                label={loc.nombre}
+                selected={selected}
+                onPress={() => setLocationId(selected ? null : loc.id)}
                 icon={
                   <LocationIcon
-                    name={u.icono}
+                    name={loc.icono}
                     size={16}
-                    color={selected === u.icono ? colors.textOnBrand : colors.text}
+                    color={selected ? colors.textOnBrand : colors.text}
                   />
                 }
               />
-            ))}
-          </View>
-        </Section>
+            );
+          })}
+        </ScrollView>
 
-        <Section title="Tarjetas de ubicación">
-          <View style={styles.grid}>
-            {UBICACIONES.map((u) => (
-              <Card key={u.icono} style={styles.gridItem} onPress={() => {}}>
-                <View style={styles.cardTop}>
-                  <IconBox>
-                    <LocationIcon name={u.icono} />
-                  </IconBox>
-                  <Badge label={`${u.productCount} productos`} />
-                </View>
-                <Text variant="chip">{u.nombre}</Text>
-              </Card>
-            ))}
-          </View>
-        </Section>
-
-        <Section title="Acción flotante">
-          <Fab onPress={() => {}} />
-        </Section>
+        {locations.isLoading ? (
+          <ActivityIndicator color={colors.brand} style={styles.loader} />
+        ) : filtering ? (
+          <PantryList
+            items={pantry.data?.data ?? []}
+            loading={pantry.isLoading}
+            onAdjust={(id, delta) => adjust.mutate({ id, delta })}
+            adjustingId={adjust.isPending ? adjust.variables?.id : undefined}
+          />
+        ) : (
+          <LocationGrid
+            locations={locations.data ?? []}
+            onSelect={(id) => setLocationId(id)}
+          />
+        )}
       </ScrollView>
+
+      <View style={styles.fab}>
+        <Fab accessibilityLabel="Agregar producto" onPress={() => {}} />
+      </View>
     </Screen>
   );
 }
 
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
-  return (
-    <View style={styles.section}>
-      <Text variant="caption" color={colors.textSubtle}>
-        {title.toUpperCase()}
+function LocationGrid({
+  locations,
+  onSelect,
+}: {
+  locations: import('@/api/location.api').Location[];
+  onSelect: (id: number) => void;
+}) {
+  if (locations.length === 0) {
+    return (
+      <Text variant="caption" style={styles.empty}>
+        Todavía no tenés ubicaciones. Creá una para empezar a cargar productos.
       </Text>
-      {children}
+    );
+  }
+
+  return (
+    <View style={styles.grid}>
+      {locations.map((loc) => (
+        <View key={loc.id} style={styles.gridItem}>
+          <LocationCard location={loc} onPress={() => onSelect(loc.id)} />
+        </View>
+      ))}
+    </View>
+  );
+}
+
+function PantryList({
+  items,
+  loading,
+  onAdjust,
+  adjustingId,
+}: {
+  items: import('@/api/pantry.api').PantryItem[];
+  loading: boolean;
+  onAdjust: (id: number, delta: number) => void;
+  adjustingId?: number;
+}) {
+  if (loading) return <ActivityIndicator color={colors.brand} style={styles.loader} />;
+
+  if (items.length === 0) {
+    return (
+      <Text variant="caption" style={styles.empty}>
+        No encontramos productos con ese criterio.
+      </Text>
+    );
+  }
+
+  return (
+    <View style={styles.list}>
+      {items.map((item) => (
+        <PantryItemRow
+          key={item.id}
+          item={item}
+          adjusting={adjustingId === item.id}
+          onAdjust={(delta) => onAdjust(item.id, delta)}
+        />
+      ))}
     </View>
   );
 }
@@ -137,21 +166,14 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 const styles = StyleSheet.create({
   content: {
     paddingHorizontal: spacing.screen,
-    paddingBottom: spacing['5xl'],
-    gap: spacing['5xl'],
-  },
-  hero: {
-    alignItems: 'center',
-    gap: spacing.md,
-    paddingTop: spacing['4xl'],
-  },
-  section: {
+    paddingTop: spacing.xl,
+    // Aire para que el FAB no tape la última tarjeta.
+    paddingBottom: 96,
     gap: spacing.xl,
   },
-  row: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
+  chips: {
     gap: spacing.md,
+    paddingRight: spacing.screen,
   },
   grid: {
     flexDirection: 'row',
@@ -159,13 +181,23 @@ const styles = StyleSheet.create({
     gap: spacing.xl,
   },
   gridItem: {
-    // Dos columnas con 12 de gap dentro del padding de pantalla.
+    // Dos columnas con 12 de gap.
     width: '48%',
     flexGrow: 1,
   },
-  cardTop: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+  list: {
+    gap: spacing.xl,
+  },
+  loader: {
+    marginTop: spacing['5xl'],
+  },
+  empty: {
+    textAlign: 'center',
+    marginTop: spacing['5xl'],
+  },
+  fab: {
+    position: 'absolute',
+    right: spacing.screen,
+    bottom: spacing.screen,
   },
 });

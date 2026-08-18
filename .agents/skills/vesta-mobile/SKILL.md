@@ -79,6 +79,13 @@ el súper (mirar la lista).
 **Alias:** `@/*` → `./src/*` (definido en `tsconfig.json`). `assets/` queda en la
 raíz del proyecto (lo referencia `app.json`), NO dentro de `src/`.
 
+> ⚠️ **Ruteo:** los grupos `(auth)` / `(tabs)` **no agregan segmento**, así que
+> `app/index.tsx` y `app/(tabs)/index.tsx` colisionan (los dos son `"/"`) y la
+> pantalla queda a medio montar sin tirar error. Por eso **no hay** `app/index.tsx`:
+> el gate de sesión vive en `app/_layout.tsx` (`useSegments()` + `router.replace`)
+> y el onboarding tiene ruta propia `/onboarding`. Las screens condicionales
+> (`{user ? <Stack.Screen/> : ...}`) no disparan la navegación por sí solas.
+
 ```
 mobile/
   app.json                        # config Expo (nombre Vesta, íconos, plugins)

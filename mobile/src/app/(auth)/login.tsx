@@ -19,8 +19,8 @@ export default function Login() {
     setError(null);
     setLoading(true);
     try {
+      // Al quedar la sesión iniciada, el navegador raíz cambia solo al grupo (tabs).
       await signIn(email.trim(), password);
-      router.replace('/(tabs)');
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'No pudimos conectar con el servidor');
     } finally {

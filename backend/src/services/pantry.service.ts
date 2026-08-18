@@ -84,7 +84,7 @@ export async function list(householdId: number, q: ListPantryQuery) {
         as: 'product',
         required: true,
         where: hasProductFilter ? (productWhere as WhereOptions) : undefined,
-        include: [{ model: Location, as: 'location', attributes: ['id', 'nombre'] }],
+        include: [{ model: Location, as: 'location', attributes: ['id', 'nombre', 'icono'] }],
       },
     ],
     order: [['updatedAt', 'DESC']],
