@@ -42,7 +42,13 @@ describe('recipe.service.suggest', () => {
     await addStock('Ajo', 0); // sin stock → no debe ir a la IA
 
     mockedGenerate.mockResolvedValue([
-      { titulo: 'Fideos con tomate', ingredientes: ['Fideos', 'Tomate'], pasos: ['Hervir', 'Mezclar'] },
+      {
+        titulo: 'Fideos con tomate',
+        ingredientes: ['Fideos', 'Tomate'],
+        pasos: ['Hervir', 'Mezclar'],
+        tiempoMinutos: 20,
+        dificultad: 'Fácil',
+      },
     ]);
 
     const result = await recipeService.suggest(householdId);
@@ -60,6 +66,45 @@ describe('recipe.service.suggest', () => {
     const saved = await Recipe.findOne({ where: { householdId } });
     expect(saved?.titulo).toBe('Fideos con tomate');
     expect(saved?.generadaPorIa).toBe(true);
+  });
+
+  it('cuenta cuántos ingredientes de la receta hay en la despensa', async () => {
+    await addStock('Fideos', 2);
+    await addStock('Tomate triturado', 3);
+
+    mockedGenerate.mockResolvedValue([
+      {
+        titulo: 'Fideos con tomate',
+        // "Tomate" matchea con "Tomate triturado"; "Albahaca" no está.
+        ingredientes: ['Fideos', 'Tomate', 'Albahaca'],
+        pasos: ['Hervir'],
+        tiempoMinutos: 15,
+        dificultad: 'Fácil',
+      },
+    ]);
+
+    const [receta] = await recipeService.suggest(householdId);
+    expect(receta.ingredientesDisponibles).toBe(2);
+  });
+
+  it('guarda el tiempo y la dificultad que estima la IA', async () => {
+    await addStock('Fideos', 2);
+    await addStock('Tomate', 3);
+    mockedGenerate.mockResolvedValue([
+      {
+        titulo: 'Tarta',
+        ingredientes: ['Fideos'],
+        pasos: ['Hornear'],
+        tiempoMinutos: 45,
+        dificultad: 'Media',
+      },
+    ]);
+
+    await recipeService.suggest(householdId);
+
+    const guardada = await Recipe.findOne({ where: { householdId } });
+    expect(guardada?.tiempoMinutos).toBe(45);
+    expect(guardada?.dificultad).toBe('Media');
   });
 
   it('propaga el error de la IA (no guarda nada)', async () => {

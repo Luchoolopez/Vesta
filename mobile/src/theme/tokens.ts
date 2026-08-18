@@ -25,6 +25,8 @@ export const colors = {
   brandBorder: '#d1ddd6',
   /** Terracota de acento (ilustraciones, alertas suaves). */
   accent: '#e37d64',
+  /** Fondo suave del acento: banners y pills de la sección de IA. */
+  accentSoft: '#fdf1ee',
   /** Rojo de acciones destructivas (borrar). */
   danger: '#dc2626',
   /** Fondo suave del ícono de peligro. */
@@ -150,6 +152,10 @@ export const shadows = {
   /** Botón primario. */
   button: {
     boxShadow: '0px 8px 8px rgba(85, 110, 93, 0.13)',
+  },
+  /** Botón de la sección de IA (naranja). */
+  accentButton: {
+    boxShadow: '0px 8px 8px rgba(227, 125, 100, 0.19)',
   },
 } as const;
 

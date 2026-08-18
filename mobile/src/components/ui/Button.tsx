@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import {
   ActivityIndicator,
   Pressable,
@@ -9,12 +10,14 @@ import {
 import { colors, fonts, fontSizes, radii, shadows, sizes, spacing } from '@/theme';
 import { Text } from './Text';
 
-export type ButtonVariant = 'primary' | 'secondary' | 'ghost';
+export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'accent';
 
 export type ButtonProps = Omit<PressableProps, 'style' | 'children'> & {
   title: string;
   variant?: ButtonVariant;
   loading?: boolean;
+  /** Ícono opcional a la izquierda del texto. */
+  icon?: ReactNode;
   style?: StyleProp<ViewStyle>;
 };
 
@@ -28,10 +31,12 @@ export function Button({
   title,
   variant = 'primary',
   loading = false,
+  icon,
   disabled,
   style,
   ...rest
 }: ButtonProps) {
+  const sobreColor = variant === 'primary' || variant === 'accent';
   const isDisabled = disabled || loading;
 
   return (
@@ -48,13 +53,17 @@ export function Button({
       ]}
       {...rest}
     >
+      {/*
+        Al cargar se muestra el spinner Y el texto: hay acciones que tardan
+        varios segundos (como pedirle recetas a la IA) y dejar solo el spinner
+        no le dice al usuario qué está pasando.
+      */}
       {loading ? (
-        <ActivityIndicator color={variant === 'primary' ? colors.textOnBrand : colors.brand} />
+        <ActivityIndicator color={sobreColor ? colors.textOnBrand : colors.brand} />
       ) : (
-        <Text style={[styles.label, variant === 'primary' ? styles.labelOnBrand : null]}>
-          {title}
-        </Text>
+        icon
       )}
+      <Text style={[styles.label, sobreColor ? styles.labelOnBrand : null]}>{title}</Text>
     </Pressable>
   );
 }
@@ -63,8 +72,10 @@ const styles = StyleSheet.create({
   base: {
     height: sizes.button,
     borderRadius: radii.button,
+    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
+    gap: spacing.md,
     paddingHorizontal: spacing['3xl'],
     width: '100%',
   },
@@ -79,6 +90,10 @@ const styles = StyleSheet.create({
   },
   ghost: {
     backgroundColor: 'transparent',
+  },
+  accent: {
+    backgroundColor: colors.accent,
+    ...shadows.accentButton,
   },
   pressed: {
     opacity: 0.85,

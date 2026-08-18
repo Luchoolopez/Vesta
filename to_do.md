@@ -281,8 +281,36 @@ lo útil recorriendo el súper. Se mantuvo el **agrupado por ubicación** para l
 pendientes y se agregó "Comprados" como sección aparte. Si se prefiere la lista
 plana, es un cambio de pocas líneas.
 
+### Frontend — ai-recipes ✅
+- [x] Pantalla `(tabs)/recetas.tsx`: eyebrow "Vesta AI Suggest", banner con el
+      conteo, tarjetas con pill de match, tiempo y dificultad, y CTA naranja.
+- [x] Backend: la IA ahora estima **tiempo y dificultad** (nuevo en el prompt y
+      en el schema Zod, guardados en `recipes`).
+- [x] **Match de ingredientes** ("4/8 ingredientes"): se calcula al listar
+      comparando los ingredientes de la receta con la despensa (coincidencia
+      parcial en ambos sentidos, porque "tomate" vs "Tomate triturado" no calzan
+      exacto). No se guarda, para que no quede viejo al cambiar el stock.
+- [x] Design system: variante `accent` del `Button` (naranja, con sombra) y
+      soporte de ícono; tokens `accentSoft` y `shadows.accentButton`.
+- Verificado contra Gemini real: 3 recetas con match/tiempo/dificultad, el botón
+  suma más (3 → 6) y el banner se actualiza solo. Tests 30/30.
+
+**Detalles resueltos en el camino:**
+- El campo calculado no llegaba al JSON: Sequelize serializa solo `dataValues`,
+  así que `conDisponibilidad` devuelve **objetos planos** en vez de instancias.
+- El `Button` ocultaba el texto al cargar y solo dejaba el spinner. Con la IA
+  tardando ~10s eso no explicaba nada: ahora muestra spinner **y** texto
+  ("Pensando recetas…").
+- Un refactor mandó a la IA los nombres en minúscula; lo detectó un test. El
+  lowercase quedó solo para comparar.
+
+**⚠️ Gap con el diseño:** las tarjetas muestran una **foto del plato** que no
+tenemos: Gemini devuelve texto, no imágenes. Va un marcador con la identidad de
+la sección (fondo `accentSoft` + ícono de cubiertos). Para tener fotos habría
+que sumar un banco de imágenes o generación de imágenes, ambos con costo.
+
 ### Frontend — Pantallas pendientes
-- [ ] ai-recipes (`2:279`) · recipe-detail (`2:342`)
+- [ ] recipe-detail (`2:342`) — las tarjetas todavía no abren nada
 - [ ] profile-settings (`2:490`) con el diseño real · notifications (`2:440`)
 
 **Gaps diseño ↔ backend detectados:**

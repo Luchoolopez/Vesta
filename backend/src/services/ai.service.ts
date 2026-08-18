@@ -25,8 +25,12 @@ function buildPrompt(ingredientes: string[]): string {
     '',
     `Ingredientes disponibles: ${ingredientes.join(', ')}.`,
     '',
+    'Para cada receta estimá el tiempo de preparación en minutos y la dificultad',
+    '(\'Fácil\', \'Media\' o \'Difícil\', exactamente uno de esos tres valores).',
+    '',
     'Respondé ÚNICAMENTE con JSON válido, sin texto adicional, con esta forma exacta:',
-    '{"recetas":[{"titulo":"string","ingredientes":["string"],"pasos":["string"]}]}',
+    '{"recetas":[{"titulo":"string","ingredientes":["string"],"pasos":["string"],' +
+      '"tiempoMinutos":20,"dificultad":"Fácil"}]}',
   ].join('\n');
 }
 
