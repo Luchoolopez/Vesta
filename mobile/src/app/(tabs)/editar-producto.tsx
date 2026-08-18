@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
-import { router, useLocalSearchParams } from 'expo-router';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { ProductForm, type ProductFormValues } from '@/components/product/ProductForm';
 import { ScreenHeader } from '@/components/product/ScreenHeader';
 import { Screen, Text } from '@/components/ui';
@@ -16,6 +16,16 @@ export default function EditarProducto() {
   const item = usePantryItem(pantryId);
   const editProduct = useEditProduct(pantryId, item.data?.product.id ?? null);
   const [error, setError] = useState<string | null>(null);
+
+  // Misma razón que en el alta: la pantalla queda montada, así que se remonta el
+  // formulario en cada foco para que muestre los datos del producto actual.
+  const [formKey, setFormKey] = useState(0);
+  useFocusEffect(
+    useCallback(() => {
+      setFormKey((k) => k + 1);
+      setError(null);
+    }, []),
+  );
 
   const onSubmit = async (values: ProductFormValues) => {
     setError(null);
@@ -35,9 +45,9 @@ export default function EditarProducto() {
         <ActivityIndicator color={colors.brand} style={styles.loader} />
       ) : item.data ? (
         <ProductForm
-          // Remonta el formulario cuando llegan los datos, para que tome los
-          // valores iniciales (los useState solo leen initialValues al montar).
-          key={item.data.id}
+          // Los useState solo leen initialValues al montar: la key combina el
+          // ítem y el foco para remontar al cambiar de producto o al reentrar.
+          key={`${item.data.id}-${formKey}`}
           initialValues={{
             nombre: item.data.product.nombre,
             locationId: item.data.product.location?.id ?? null,

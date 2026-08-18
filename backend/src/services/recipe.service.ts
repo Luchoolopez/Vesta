@@ -24,12 +24,12 @@ async function pantryNames(householdId: number): Promise<string[]> {
  * Se calcula al momento de listar (no se guarda) para que no quede viejo cuando
  * cambia el stock.
  */
-function contarDisponibles(ingredientes: string[], despensa: string[]): number {
+function detallarIngredientes(ingredientes: string[], despensa: string[]) {
   const enDespensa = despensa.map((p) => p.toLowerCase());
-  return ingredientes.filter((ing) => {
-    const i = ing.toLowerCase();
-    return enDespensa.some((p) => i.includes(p) || p.includes(i));
-  }).length;
+  return ingredientes.map((nombre) => {
+    const i = nombre.toLowerCase();
+    return { nombre, disponible: enDespensa.some((p) => i.includes(p) || p.includes(i)) };
+  });
 }
 
 /**
@@ -40,10 +40,16 @@ function contarDisponibles(ingredientes: string[], despensa: string[]): number {
  * al JSON de la respuesta.
  */
 function conDisponibilidad(recetas: Recipe[], despensa: string[]) {
-  return recetas.map((receta) => ({
-    ...receta.toJSON(),
-    ingredientesDisponibles: contarDisponibles(receta.ingredientes, despensa),
-  }));
+  return recetas.map((receta) => {
+    const detalle = detallarIngredientes(receta.ingredientes, despensa);
+    return {
+      ...receta.toJSON(),
+      /** Estado de cada ingrediente, para el detalle de la receta. */
+      ingredientesDetalle: detalle,
+      /** Cuántos hay: lo usa la tarjeta del listado ("4/8 ingredientes"). */
+      ingredientesDisponibles: detalle.filter((d) => d.disponible).length,
+    };
+  });
 }
 
 /** Genera recetas con IA a partir del stock disponible y las guarda. */
@@ -65,11 +71,23 @@ export async function suggest(householdId: number) {
       pasos: r.pasos,
       tiempoMinutos: r.tiempoMinutos,
       dificultad: r.dificultad,
+      porciones: r.porciones,
       generadaPorIa: true,
     })),
   );
 
   return conDisponibilidad(guardadas, despensa);
+}
+
+/** Una receta puntual del hogar. */
+export async function getById(householdId: number, id: number) {
+  const [receta, despensa] = await Promise.all([
+    Recipe.findOne({ where: { id, householdId } }),
+    pantryNames(householdId),
+  ]);
+
+  if (!receta) throw AppError.notFound('Receta no encontrada');
+  return conDisponibilidad([receta], despensa)[0];
 }
 
 /** Recetas guardadas del hogar. */

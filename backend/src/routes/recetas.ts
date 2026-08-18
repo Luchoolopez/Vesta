@@ -8,5 +8,7 @@ router.use(authenticate);
 
 router.get('/', controller.list);
 router.post('/suggest', aiSuggestLimiter, controller.suggest);
+// Va después de /suggest para que no lo tome como un id.
+router.get('/:id', controller.getById);
 
 export default router;

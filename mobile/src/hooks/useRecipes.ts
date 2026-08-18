@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { listRecipes, suggestRecipes } from '@/api/recipe.api';
+import { getRecipe, listRecipes, suggestRecipes } from '@/api/recipe.api';
 import { queryKeys } from '@/api/queryKeys';
 
 /** Recetas ya guardadas del hogar. */
@@ -7,6 +7,15 @@ export function useRecipes() {
   return useQuery({
     queryKey: queryKeys.recipes,
     queryFn: listRecipes,
+  });
+}
+
+/** Una receta puntual, con el estado actual de sus ingredientes. */
+export function useRecipe(id: number | null) {
+  return useQuery({
+    queryKey: ['recipe', id],
+    queryFn: () => getRecipe(id as number),
+    enabled: id !== null,
   });
 }
 

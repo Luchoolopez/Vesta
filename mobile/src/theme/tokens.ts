@@ -61,6 +61,7 @@ export const fonts = {
   headingBold: 'Outfit_700Bold',
   /** Texto de interfaz (listas, chips, tabs). */
   bodyRegular: 'Inter_400Regular',
+  bodyMedium: 'Inter_500Medium',
   bodySemibold: 'Inter_600SemiBold',
   bodyBold: 'Inter_700Bold',
 } as const;

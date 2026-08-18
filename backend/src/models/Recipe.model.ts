@@ -21,6 +21,8 @@ export class Recipe extends Model<InferAttributes<Recipe>, InferCreationAttribut
   /** Minutos estimados de preparación (los estima la IA). */
   declare tiempoMinutos: CreationOptional<number | null>;
   declare dificultad: CreationOptional<Dificultad | null>;
+  /** Porciones que rinde (las estima la IA). */
+  declare porciones: CreationOptional<number | null>;
   declare generadaPorIa: CreationOptional<boolean>;
   declare readonly createdAt: CreationOptional<Date>;
   declare readonly updatedAt: CreationOptional<Date>;
@@ -35,6 +37,7 @@ Recipe.init(
     pasos: { type: DataTypes.JSON, allowNull: false },
     tiempoMinutos: { type: DataTypes.INTEGER, allowNull: true },
     dificultad: { type: DataTypes.STRING(10), allowNull: true },
+    porciones: { type: DataTypes.INTEGER, allowNull: true },
     generadaPorIa: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: true },
     createdAt: DataTypes.DATE,
     updatedAt: DataTypes.DATE,

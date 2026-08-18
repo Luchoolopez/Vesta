@@ -57,6 +57,7 @@ export default function TabLayout() {
       */}
       <Tabs.Screen name="nuevo-producto" options={{ href: null }} />
       <Tabs.Screen name="editar-producto" options={{ href: null }} />
+      <Tabs.Screen name="receta" options={{ href: null }} />
     </Tabs>
   );
 }

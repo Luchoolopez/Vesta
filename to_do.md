@@ -309,8 +309,41 @@ tenemos: Gemini devuelve texto, no imágenes. Va un marcador con la identidad de
 la sección (fondo `accentSoft` + ícono de cubiertos). Para tener fotos habría
 que sumar un banco de imágenes o generación de imágenes, ambos con costo.
 
+### Fix — el formulario de alta arrastraba datos ✅
+- **Síntoma:** cargabas un producto en Heladera y, al volver a agregar otro, el
+  formulario aparecía con los datos del anterior y había que borrar todo.
+- **Causa:** el tab navigator deja la pantalla **montada**, y los `useState` de
+  `ProductForm` solo leen `initialValues` al montar. Misma raíz hacía que la
+  **ubicación preseleccionada** también quedara vieja al entrar desde otra.
+- **Fix:** `useFocusEffect` cambia una `key` en cada foco, así el formulario se
+  remonta limpio (y con la ubicación correcta). Igual criterio en la edición,
+  combinando la key con el id del ítem.
+- Verificado reproduciendo el caso: tras guardar "Fideos", reentrar deja el
+  formulario vacío con Heladera preseleccionada; la edición sigue precargando.
+
+### Frontend — recipe-detail ✅
+- [x] Pantalla `(tabs)/receta.tsx`: hero con back flotante y tag "AI Recomendado",
+      stats rápidos (⏱️ tiempo · 👥 porciones · 🥗 dificultad), ingredientes
+      marcados **En Despensa** / **Falta comprar**, y pasos numerados.
+- [x] Las tarjetas del listado abren el detalle.
+- [x] Backend: campo `porciones` (nuevo en el prompt, el schema y la tabla),
+      `ingredientesDetalle` con el estado de cada ingrediente y
+      `GET /recipes/:id`. El contador del listado se deriva del mismo detalle,
+      así no hay dos lógicas de matcheo. +cobertura (30/30).
+- [x] Se cargó **Inter Medium**, que el diseño usa en las filas de ingredientes.
+- Verificado contra Gemini real: 3 de 7 ingredientes en despensa, 4 pasos, y el
+  back vuelve al listado.
+
+**Adaptación:** el diseño muestra un tercer stat "🥗 Saludable" (una etiqueta que
+la IA no genera). Va la **dificultad**, que sí tenemos y aporta información real.
+
+**Oportunidad (no estaba en el diseño):** los ingredientes marcados "Falta
+comprar" son candidatos naturales a un botón "agregar a la lista"; el endpoint ya
+existe (`POST /shopping`).
+
 ### Frontend — Pantallas pendientes
-- [ ] recipe-detail (`2:342`) — las tarjetas todavía no abren nada
+- [ ] profile-settings (`2:490`) con el diseño real — hoy es una versión propia
+- [ ] notifications (`2:440`) — requiere endpoint de vencimientos
 - [ ] profile-settings (`2:490`) con el diseño real · notifications (`2:440`)
 
 **Gaps diseño ↔ backend detectados:**

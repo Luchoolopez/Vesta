@@ -9,9 +9,16 @@ export interface Recipe {
   pasos: string[];
   tiempoMinutos: number | null;
   dificultad: Dificultad | null;
+  porciones: number | null;
   generadaPorIa: boolean;
   /** Cuántos de sus ingredientes hay hoy en la despensa (lo calcula el backend). */
   ingredientesDisponibles: number;
+  /** Estado de cada ingrediente, para el detalle. */
+  ingredientesDetalle: { nombre: string; disponible: boolean }[];
+}
+
+export function getRecipe(id: number) {
+  return api<Recipe>(`/recipes/${id}`);
 }
 
 export function listRecipes() {

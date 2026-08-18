@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { ActivityIndicator, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { router } from 'expo-router';
 import { Sparkles } from 'lucide-react-native';
 import { RecipeCard } from '@/components/recipes/RecipeCard';
 import { Button, Screen, Text } from '@/components/ui';
@@ -73,7 +74,13 @@ export default function Recetas() {
             productos que tenés en la despensa.
           </Text>
         ) : (
-          items.map((recipe) => <RecipeCard key={recipe.id} recipe={recipe} />)
+          items.map((recipe) => (
+            <RecipeCard
+              key={recipe.id}
+              recipe={recipe}
+              onPress={() => router.push({ pathname: '/receta', params: { id: String(recipe.id) } })}
+            />
+          ))
         )}
 
         {error ? (

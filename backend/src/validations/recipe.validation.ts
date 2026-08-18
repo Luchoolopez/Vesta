@@ -9,6 +9,7 @@ export const recipeSchema = z.object({
   /** Minutos de preparación; se acota para descartar valores absurdos. */
   tiempoMinutos: z.number().int().min(1).max(600),
   dificultad: z.enum(DIFICULTADES),
+  porciones: z.number().int().min(1).max(20),
 });
 
 /** Respuesta completa esperada de Gemini (validada antes de mostrar). */

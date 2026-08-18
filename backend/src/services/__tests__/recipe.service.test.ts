@@ -48,6 +48,7 @@ describe('recipe.service.suggest', () => {
         pasos: ['Hervir', 'Mezclar'],
         tiempoMinutos: 20,
         dificultad: 'Fácil',
+        porciones: 2,
       },
     ]);
 
@@ -80,11 +81,19 @@ describe('recipe.service.suggest', () => {
         pasos: ['Hervir'],
         tiempoMinutos: 15,
         dificultad: 'Fácil',
+        porciones: 2,
       },
     ]);
 
     const [receta] = await recipeService.suggest(householdId);
     expect(receta.ingredientesDisponibles).toBe(2);
+
+    // El detalle marca cuál falta, que es lo que muestra la pantalla de receta.
+    expect(receta.ingredientesDetalle).toEqual([
+      { nombre: 'Fideos', disponible: true },
+      { nombre: 'Tomate', disponible: true },
+      { nombre: 'Albahaca', disponible: false },
+    ]);
   });
 
   it('guarda el tiempo y la dificultad que estima la IA', async () => {
@@ -97,6 +106,7 @@ describe('recipe.service.suggest', () => {
         pasos: ['Hornear'],
         tiempoMinutos: 45,
         dificultad: 'Media',
+        porciones: 2,
       },
     ]);
 
