@@ -342,6 +342,9 @@ POST   /api/household/invitations      invitar por email → devuelve código
 DELETE /api/household/invitations/:id  cancelar una invitación pendiente
 POST   /api/household/invitations/accept  unirse con el código
 
+POST   /api/receipts/scan              lee fotos del ticket con Gemini (limiter IA)
+POST   /api/receipts/confirm           impacta el recibo revisado en la despensa
+
 GET    /api/categories                 CRUD categorías
 POST   /api/categories
 

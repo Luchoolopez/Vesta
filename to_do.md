@@ -507,6 +507,8 @@ un helper `parseId` en `utils/` y reemplazar los `Number(req.params.id)`.
 ## Post-MVP (backlog priorizado)
 
 1. **⭐ Escaneo de código de barras + Open Food Facts** — *killer feature*.
+   Ojo: el botón de cámara ahora lo usa la lectura de recibos, así que el
+   escaneo de barras necesita su propia entrada (¿desde "añadir producto"?).
    Escanear → autocompletar nombre/categoría/imagen/nutrición. Baja la fricción
    de carga de ~30s a ~3s. Backend: `barcode.service` + `GET /api/products/barcode/:code`
    con cache. Mobile: `expo-camera` + pantalla `escanear`.

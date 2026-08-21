@@ -29,7 +29,15 @@ export const config = {
 
   ai: {
     apiKey: process.env.GEMINI_API_KEY ?? '',
-    model: process.env.GEMINI_MODEL ?? 'gemini-flash-latest',
+    /**
+     * Modelo concreto, NO un alias `-latest`: medido el 21/08/2026,
+     * `gemini-flash-latest` devolvía 503 ("high demand") de forma sostenida y
+     * tardaba 40-80s por intento, mientras `gemini-3.5-flash` resolvía el mismo
+     * recibo en 2,1s. Los alias apuntan a lo más popular y por eso se saturan.
+     */
+    model: process.env.GEMINI_MODEL ?? 'gemini-3.5-flash',
+    /** Respaldo cuando el principal está saturado (503). */
+    fallbackModel: process.env.GEMINI_FALLBACK_MODEL ?? 'gemini-3.1-flash-lite',
     suggestRateLimit: Number(process.env.AI_SUGGEST_RATE_LIMIT ?? 5),
     suggestRateWindowMin: Number(process.env.AI_SUGGEST_RATE_WINDOW_MIN ?? 60),
   },

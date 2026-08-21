@@ -10,4 +10,6 @@ export const queryKeys = {
   suggestions: ['shopping', 'suggestions'] as const,
   recipes: ['recipes'] as const,
   alerts: ['alerts'] as const,
+  /** Borrador del recibo leído por la IA, entre escanear y confirmar. */
+  receiptDraft: ['receipt', 'draft'] as const,
 };
