@@ -2,6 +2,7 @@ import { DarkTheme, DefaultTheme, ThemeProvider } from '@react-navigation/native
 import { Stack, useRouter, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useFonts } from 'expo-font';
+import * as SplashScreen from 'expo-splash-screen';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
@@ -15,9 +16,22 @@ import { Outfit_400Regular, Outfit_600SemiBold, Outfit_700Bold } from '@expo-goo
 import { Philosopher_700Bold } from '@expo-google-fonts/philosopher';
 import 'react-native-reanimated';
 
+import { ErrorScreen } from '@/components/ErrorScreen';
 import { AuthProvider, useAuth } from '@/context/AuthContext';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { colors } from '@/theme';
+
+/**
+ * Expo Router usa este export como error boundary de todo el árbol: si algo
+ * revienta al renderizar, muestra esta pantalla en vez de dejar la app en blanco.
+ */
+export { ErrorScreen as ErrorBoundary };
+
+/**
+ * El splash nativo se mantiene hasta que estén las fuentes. Sin esto se ocultaba
+ * solo apenas montaba la app y quedaba un parpadeo en blanco mientras cargaban.
+ */
+void SplashScreen.preventAutoHideAsync();
 
 /**
  * Manda al usuario al grupo de rutas que corresponde según la sesión.
@@ -86,6 +100,12 @@ export default function RootLayout() {
     Outfit_700Bold,
     Philosopher_700Bold,
   });
+
+  useEffect(() => {
+    // Recién acá se saca el splash: ya hay fuentes, así que no se ve el salto
+    // de tipografía.
+    if (fontsLoaded) void SplashScreen.hideAsync();
+  }, [fontsLoaded]);
 
   if (!fontsLoaded) return null;
 

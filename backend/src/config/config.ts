@@ -21,6 +21,12 @@ export const config = {
 
   clientUrl: process.env.CLIENT_URL ?? '*',
 
+  /**
+   * Zona horaria con la que se calculan las fechas de vencimiento. Los
+   * contenedores corren en UTC, así que sin esto "hoy" se adelantaba a las 21:00.
+   */
+  timezone: process.env.APP_TIMEZONE ?? 'America/Argentina/Buenos_Aires',
+
   ai: {
     apiKey: process.env.GEMINI_API_KEY ?? '',
     model: process.env.GEMINI_MODEL ?? 'gemini-flash-latest',

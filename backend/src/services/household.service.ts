@@ -113,9 +113,16 @@ export async function acceptInvitation(userId: number, codigo: string) {
     throw AppError.badRequest('Ya formás parte de ese hogar');
   }
 
-  return sequelize.transaction(async (t) => {
-    await user.update({ householdId: invitacion.householdId, rolHogar: 'member' }, { transaction: t });
+  await sequelize.transaction(async (t) => {
+    await user.update(
+      { householdId: invitacion.householdId, rolHogar: 'member' },
+      { transaction: t },
+    );
     await invitacion.update({ estado: 'aceptada' }, { transaction: t });
-    return getWithMembers(invitacion.householdId);
   });
+
+  // Fuera de la transacción a propósito: `getWithMembers` abre su propia
+  // conexión del pool, así que adentro no vería los cambios sin commitear y
+  // devolvería el hogar sin el miembro recién agregado.
+  return getWithMembers(invitacion.householdId);
 }

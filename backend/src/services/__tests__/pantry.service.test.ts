@@ -20,6 +20,15 @@ afterAll(async () => {
 // La regla de "qué comprar" ya no vive acá: se calcula al leer, en
 // suggestion.service (ver su test). Este archivo cubre el stock y el historial.
 describe('pantry.service — stock e historial de consumo', () => {
+  it('devuelve el producto dentro del JSON al agregar a la despensa', async () => {
+    const item = await pantry.add(householdId, { productId, cantidad: 3, cantidadMinima: 2 });
+
+    // Sequelize serializa solo `dataValues`: si el producto se asignara como
+    // propiedad suelta, `res.json(item)` lo dejaría afuera.
+    const json = item.toJSON() as Record<string, unknown>;
+    expect(json.product).toMatchObject({ id: productId, nombre: 'Leche' });
+  });
+
   it('bajar la cantidad registra el consumo', async () => {
     const item = await pantry.add(householdId, { productId, cantidad: 3, cantidadMinima: 2 });
     await pantry.adjust(householdId, item.id, -2);

@@ -69,7 +69,7 @@ export async function getById(householdId: number, id: number) {
 }
 
 export async function add(householdId: number, input: AddPantryInput) {
-  return sequelize.transaction(async (t) => {
+  const creado = await sequelize.transaction(async (t) => {
     const product = await Product.findOne({
       where: { id: input.productId, householdId },
       transaction: t,
@@ -94,9 +94,14 @@ export async function add(householdId: number, input: AddPantryInput) {
       },
       { transaction: t },
     );
-    item.product = product;
     return item;
   });
+
+  // Se relee fuera de la transacción (adentro sería otra conexión y no vería el
+  // insert sin commitear). Antes acá se hacía `item.product = product`, pero
+  // Sequelize serializa solo `dataValues`, así que el producto no llegaba al
+  // JSON; releyendo, además, el ítem sale con la misma forma que en el listado.
+  return getById(householdId, creado.id);
 }
 
 export async function update(householdId: number, id: number, input: UpdatePantryInput) {

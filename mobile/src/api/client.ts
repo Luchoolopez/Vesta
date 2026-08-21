@@ -8,8 +8,14 @@ const REFRESH_KEY = 'vesta.refreshToken';
 
 /**
  * Almacenamiento de tokens.
- * En nativo usa expo-secure-store (Keychain/Keystore). En web SecureStore no
- * existe, así que cae a localStorage — solo para la vista de desarrollo.
+ *
+ * En nativo usa expo-secure-store (Keychain/Keystore), que es lo que usa la app
+ * de verdad. En web SecureStore no existe y cae a `localStorage`, que **es
+ * legible por cualquier script de la página**: si alguna vez hubiera un XSS, se
+ * lleva la sesión entera. Por eso el target web es solo la vista de desarrollo
+ * que usamos para revisar pantallas rápido, no un canal de producción. Si
+ * alguna vez publicamos la versión web, los tokens tienen que pasar a cookies
+ * `httpOnly` emitidas por el backend.
  */
 const storage = {
   async get(key: string): Promise<string | null> {

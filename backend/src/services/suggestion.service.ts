@@ -1,5 +1,6 @@
 import { Op, literal } from 'sequelize';
 import { PantryItem, Product, Location, ShoppingListItem } from '../models/index.js';
+import { fechaEn } from '../utils/fecha.handle.js';
 
 /** Días de anticipación con los que un producto entra como "por vencer". */
 export const DIAS_POR_VENCER = 7;
@@ -17,13 +18,6 @@ export interface Sugerencia {
   cantidadMinima: number;
   fechaVencimiento: string | null;
   location: { id: number; nombre: string; icono: string } | null;
-}
-
-/** `YYYY-MM-DD` de hoy más `dias`, que es como guarda las fechas el DATEONLY. */
-function fechaEn(dias: number): string {
-  const d = new Date();
-  d.setDate(d.getDate() + dias);
-  return d.toISOString().slice(0, 10);
 }
 
 /**
