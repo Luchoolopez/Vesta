@@ -186,7 +186,14 @@ export async function confirm(
 
       if (existente) {
         await existente.update(
-          { cantidad: existente.cantidad + item.cantidad },
+          {
+            cantidad: existente.cantidad + item.cantidad,
+            // La fecha solo se pisa si vino una: lo que se acaba de comprar
+            // vence después que lo que ya estaba, y esa es la que importa.
+            ...(item.fechaVencimiento !== undefined && item.fechaVencimiento !== null
+              ? { fechaVencimiento: item.fechaVencimiento }
+              : {}),
+          },
           { transaction: t },
         );
         resultado.repuestos += 1;
@@ -196,9 +203,9 @@ export async function confirm(
             householdId,
             productId: producto.id,
             cantidad: item.cantidad,
-            // Sin mínimo: se define después editando el producto.
+            // Sin mínimo: el recibo no sabe cuánto querés tener siempre en casa.
             cantidadMinima: 0,
-            fechaVencimiento: null,
+            fechaVencimiento: item.fechaVencimiento ?? null,
           },
           { transaction: t },
         );
@@ -224,6 +231,16 @@ async function resolverProducto(
     });
     // El id viene del scan, así que si no está es que lo borraron en el medio.
     if (!producto) throw AppError.badRequest(`El producto "${item.nombre}" ya no existe`);
+
+    // Si en la confirmación se cambió el nombre o la ubicación, se guardan: la
+    // persona acaba de decir cómo se llama y dónde va.
+    const cambios: Partial<{ nombre: string; locationId: number | null }> = {};
+    if (item.nombre !== producto.nombre) cambios.nombre = item.nombre;
+    if (item.locationId != null && item.locationId !== producto.locationId) {
+      cambios.locationId = item.locationId;
+    }
+    if (Object.keys(cambios).length > 0) await producto.update(cambios, { transaction: t });
+
     return producto;
   }
 

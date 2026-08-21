@@ -43,8 +43,14 @@ export const confirmItemSchema = z.object({
   unidad: z.enum(UNIDADES),
   /** Si viene, es un producto que ya está en el catálogo del hogar. */
   productId: z.number().int().positive().nullable().optional(),
-  /** Ubicación donde guardarlo (solo hace falta para productos nuevos). */
+  /** Ubicación donde guardarlo. Si el producto ya existe, se le actualiza. */
   locationId: z.number().int().positive().nullable().optional(),
+  /** `YYYY-MM-DD` o null. Se aplica al ítem de despensa. */
+  fechaVencimiento: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, 'La fecha debe ser YYYY-MM-DD')
+    .nullable()
+    .optional(),
 });
 
 export const confirmReceiptSchema = z.object({

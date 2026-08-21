@@ -74,8 +74,6 @@ export default function Recetas() {
             tone={colors.accentSoft}
             title="Todavía no hay recetas"
             message="Agregá productos a tu despensa y te sugeriremos recetas que podés preparar."
-            actionLabel="Ir a mi despensa"
-            onAction={() => router.push('/')}
           />
         ) : (
           items.map((recipe) => (

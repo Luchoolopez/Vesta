@@ -17,6 +17,8 @@ export interface ItemDetectado {
   accion: AccionRecibo;
   /** Cuánto hay hoy en la despensa (solo cuando se repone). */
   cantidadActual: number | null;
+  /** `YYYY-MM-DD` o null. La IA no la lee del ticket: se carga a mano. */
+  fechaVencimiento?: string | null;
 }
 
 export interface ResultadoConfirmacion {
@@ -44,6 +46,7 @@ export function confirmReceipt(items: ItemDetectado[]) {
         unidad: i.unidad,
         productId: i.productId,
         locationId: i.locationId,
+        fechaVencimiento: i.fechaVencimiento ?? null,
       })),
     },
   });
