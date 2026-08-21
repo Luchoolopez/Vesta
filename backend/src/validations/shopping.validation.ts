@@ -1,5 +1,13 @@
 import { z } from 'zod';
 
+export const createListSchema = z.object({
+  nombre: z.string().trim().min(1).max(80),
+});
+
+export const updateListSchema = z.object({
+  nombre: z.string().trim().min(1).max(80),
+});
+
 export const addShoppingSchema = z
   .object({
     nombre: z.string().trim().min(1).max(120).optional(),
@@ -24,6 +32,15 @@ export const purchaseSchema = z.object({
   reponer: z.boolean(),
 });
 
+/** Pasar una sugerencia a una lista: qué producto y cuánto. */
+export const copySuggestionSchema = z.object({
+  productId: z.number().int().positive(),
+  cantidad: z.number().min(0).default(1),
+});
+
+export type CreateListInput = z.infer<typeof createListSchema>;
+export type UpdateListInput = z.infer<typeof updateListSchema>;
 export type AddShoppingInput = z.infer<typeof addShoppingSchema>;
 export type UpdateShoppingInput = z.infer<typeof updateShoppingSchema>;
 export type PurchaseInput = z.infer<typeof purchaseSchema>;
+export type CopySuggestionInput = z.infer<typeof copySuggestionSchema>;

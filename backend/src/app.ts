@@ -6,7 +6,6 @@ import { generalLimiter } from './config/rateLimit.js';
 import apiRouter from './routes/index.js';
 import { errorMiddleware, notFoundMiddleware } from './middlewares/error.middleware.js';
 
-/** Crea y configura la app Express. */
 export function createApp() {
   const app = express();
 
@@ -21,7 +20,6 @@ export function createApp() {
   // Rutas
   app.use('/api', apiRouter);
 
-  // 404 + errores (siempre al final)
   app.use(notFoundMiddleware);
   app.use(errorMiddleware);
 

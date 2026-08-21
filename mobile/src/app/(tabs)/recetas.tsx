@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import { ActivityIndicator, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
-import { Sparkles } from 'lucide-react-native';
+import { CookingPot, Sparkles } from 'lucide-react-native';
 import { RecipeCard } from '@/components/recipes/RecipeCard';
-import { Button, Screen, Text } from '@/components/ui';
+import { Button, EmptyState, Screen, Text } from '@/components/ui';
 import { useRecipes, useSuggestRecipes } from '@/hooks/useRecipes';
 import { ApiError } from '@/api/client';
 import { colors, fonts, fontSizes, radii, sizes, spacing } from '@/theme';
@@ -69,10 +69,14 @@ export default function Recetas() {
         {recipes.isLoading ? (
           <ActivityIndicator color={colors.accent} style={styles.loader} />
         ) : items.length === 0 ? (
-          <Text variant="caption" style={styles.empty}>
-            Todavía no pediste recetas. Tocá el botón de abajo y la IA te propone opciones con los
-            productos que tenés en la despensa.
-          </Text>
+          <EmptyState
+            icon={<CookingPot size={50} color={colors.accent} />}
+            tone={colors.accentSoft}
+            title="Todavía no hay recetas"
+            message="Agregá productos a tu despensa y te sugeriremos recetas que podés preparar."
+            actionLabel="Ir a mi despensa"
+            onAction={() => router.push('/')}
+          />
         ) : (
           items.map((recipe) => (
             <RecipeCard

@@ -373,8 +373,107 @@ false: el estado se cerraba pero la hoja seguía en pantalla. Tres correcciones:
 - [ ] `invite-member` (`22:9`) — pantalla nueva; el backend **no tiene**
       endpoints de invitación (hoy solo `GET /household`).
 
+### Rediseño — listas múltiples + sugerencias ✅ (diseño `2:210` rediseñado, `26:580`)
+De **una lista implícita por hogar** a **N listas creables**, más una tarjeta de
+sugerencias de lo que está por vencer o bajo el mínimo.
+
+- [x] Modelo `ShoppingList` + `ShoppingListItem.listId`. Borrar una lista se lleva
+      sus ítems (`onDelete: CASCADE`); la despensa no se toca.
+- [x] **Migración de datos** en `models/index.ts`: corre *antes* de `sync`, agrega
+      `list_id` nullable, reparte los ítems sueltos en una lista "Mi lista" por
+      hogar y recién ahí la endurece a NOT NULL. Idempotente.
+- [x] `suggestion.service` **calcula** las sugerencias al leer, sin filas propias:
+      stock `< mínimo` **o** vence dentro de 7 días (`DIAS_POR_VENCER`).
+- [x] Pantalla `(tabs)/lista.tsx` como **acordeón**: "Mis Listas" + botón `+`,
+      tarjetas plegables con sus ítems y "Agregar producto" al pie. Menú `⋯` por
+      lista (renombrar / eliminar con `ConfirmDialog`).
+- [x] `SuggestionsCard` fija arriba, tintada de marca; cada ítem se **pasa a una
+      lista** con `+` (hoja `PickListSheet`) en vez de tildarse.
+- [x] API nueva: `/shopping/lists`, `/shopping/lists/:id/items`,
+      `/shopping/lists/:id/suggestions`, `/shopping/items/:id`, `/shopping/suggestions`.
+- Verificado: unit tests 61/61 (eran 30), smoke de API 26/26 (incluye aislamiento
+  entre hogares) y el flujo completo en el navegador — pasar "Yogur Griego" a una
+  lista lo saca de sugerencias, lo agrega a la lista y actualiza el badge.
+
+**⚠️ El vencimiento es time-driven, y eso cambió la arquitectura.** La sugerencia
+automática se materializaba en una fila desde `reconcileAutoSuggestion`, enganchada
+a las escrituras de despensa. Eso no sirve para vencimientos: **nadie escribe en la
+DB cuando una fecha simplemente llega**, así que un producto que vence mañana no
+aparecería hasta que alguien tocara su stock. Por eso las sugerencias ahora se
+**calculan al leer** — sin cron y siempre al día. `reconcileAutoSuggestion` se
+eliminó junto con sus tests, reemplazados por `suggestion.service.test.ts` (17
+casos, cubren el mismo intent más los vencimientos).
+
+**⚠️ Ordenar por `createdAt` es inestable.** Las tres listas aparecían en orden
+arbitrario: el `DATETIME` no guarda fracciones de segundo, así que varias listas
+creadas en el mismo segundo empatan y el orden queda a criterio de MySQL. Se ordena
+por `id`, que es el mismo orden de creación pero estable. Mismo criterio adentro de
+cada lista.
+
+**Diferencias con el diseño (decididas con el usuario):**
+- El diseño no tiene lista automática: pone vencimientos y mínimos en
+  `notifications` (`2:440`) como alertas. Se optó por una **tarjeta de sugerencias**
+  fija en el acordeón; su UI **no está en Figma**, se armó con los tokens existentes.
+- **Se eliminó el agrupado por ubicación** de los pendientes: el rediseño muestra
+  los ítems planos dentro de cada tarjeta.
+- El `+` de "Mis Listas" está inconsistente entre frames: botón chico de 36px en
+  `2:210` y FAB abajo a la derecha en `26:580`. Se siguió `2:210`.
+
+**Pendiente de este rediseño:**
+- [ ] `11:6` (add-manual), `11:113` (confirm-purchase) y `11:210` (purchased)
+      siguen dibujados sobre la lista única vieja. Las hojas funcionan igual, pero
+      el fondo del diseño ya no corresponde. `11:6` además **no tiene selector de
+      "a qué lista"** — hoy se resuelve abriendo la hoja desde la lista destino.
+
+### Frontend — alertas e insights ✅ (diseño `2:440`, vacío `26:687`)
+- [x] Pantalla `(tabs)/alertas.tsx`: tarjetas con caja de ícono tintada
+      (ámbar por vencer · terracota stock bajo · verde recetas) y el "💡 Vesta tip
+      del día" al pie.
+- [x] `alert.service` **deriva** las alertas: reusa `suggestion.service` para
+      vencimientos y mínimos, y `recipe.service` para avisar de una receta que se
+      puede cocinar **entera** con lo que hay. `GET /api/alerts`.
+- [x] Tips fijos que rotan por día del año — no se llama a la IA: no dependen del
+      hogar y sería gastar presupuesto y latencia al pedo.
+- [x] Tokens nuevos `warning` (#f59e0b) y `warningSoft` (#fef3c7), sacados del
+      diseño. Los otros dos tintes ya eran `accent`/`brand`.
+- [x] **Entrada a la pantalla**: campana con badge en el header de la despensa.
+      No está en ningún diseño (igual que pasó con invitar-miembro): sin eso no se
+      llega desde ningún lado.
+- 6 tests nuevos de `alert.service` (67/67) + verificado en el navegador.
+
+**⚠️ El "Limpiar" del diseño no se implementó.** Las alertas se derivan de la
+despensa, así que borrarlas las haría volver en el próximo refresh. Para que
+funcione hay que persistir los descartes (una tabla de dismissals con su fecha).
+Mismo motivo por el que las sugerencias no se pueden borrar a mano.
+
+**⚠️ Redacción cambiada respecto del diseño.** El diseño dice "Stock mínimo
+superado / Espinacas Frescas **bajaron** de stock". Poner el nombre del producto
+como sujeto obliga a concordar en número y no sabemos si es singular o plural
+("Espinacas Frescas bajó"). Además, con dos productos bajo el mínimo el título
+genérico se repetía idéntico. Quedó: título `<Producto> bajo el mínimo`, bajada
+"Quedan X de un mínimo de Y".
+
+### Frontend — estados vacíos ✅ (`26:509`, `26:580`, `26:636`, `26:687`)
+- [x] Componente `EmptyState` en `components/ui`: ilustración 110 con tinte
+      configurable, título, bajada y CTA opcional.
+- [x] Usado en las cuatro pantallas con el copy exacto del diseño. El de recetas
+      es el único con botón ("Ir a mi despensa").
+
+**⚠️ Los cuatro diseños están inconsistentes entre sí:** radio 24 vs 28, gap 20 vs
+24, título 20 vs 22px, bajada `#6b7280` vs `#4b5563`, y el glifo a 50px en
+despensa pero a 40 en recetas y alertas. Se unificaron con los tokens existentes;
+si el diseño se empareja, se ajusta en un solo lugar.
+
 ### Frontend — Pantallas pendientes
-- [ ] notifications (`2:440`) — requiere endpoint de vencimientos
+- [ ] `26:11` success-toast · `26:78` delete-product-modal · `26:145` edit-product
+      (rediseño) · `26:236` category-detail · `26:358` scanner · `26:391`
+      forgot-password · `26:421` search-results.
+
+**🐛 Bug encontrado de paso (sin arreglar):** cualquier ruta con `:id` devuelve
+**500** si el id no es numérico. `Number('abc')` da `NaN`, que entra crudo al
+`where` de Sequelize y MySQL falla con "Unknown column 'NaN'". Afecta a location,
+pantry, product, recipe, household y shopping. Debería ser un 404. El arreglo es
+un helper `parseId` en `utils/` y reemplazar los `Number(req.params.id)`.
 
 **Gaps diseño ↔ backend detectados:**
 - ✅ resuelto: Category→Location + `productCount` + `icono` + ubicaciones por defecto.

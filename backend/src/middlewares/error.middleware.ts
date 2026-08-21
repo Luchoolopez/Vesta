@@ -23,7 +23,7 @@ export function errorMiddleware(
     return;
   }
 
-  console.error('❌ Error no controlado:', err);
+  console.error('Error no controlado:', err);
   res.status(500).json({
     error: 'Error interno del servidor',
     ...(isDev && err instanceof Error ? { message: err.message } : {}),

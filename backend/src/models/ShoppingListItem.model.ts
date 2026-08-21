@@ -11,13 +11,15 @@ import type { Product } from './Product.model.js';
 
 export type OrigenLista = 'manual' | 'auto' | 'prediccion';
 
-/** Ítem de la lista de compras. Puede venir de un producto o ser texto libre. */
+/** Ítem de una lista de compras. Puede venir de un producto o ser texto libre. */
 export class ShoppingListItem extends Model<
   InferAttributes<ShoppingListItem>,
   InferCreationAttributes<ShoppingListItem>
 > {
   declare id: CreationOptional<number>;
   declare householdId: number;
+  /** Lista a la que pertenece. Un ítem vive en una sola lista. */
+  declare listId: number;
   declare productId: CreationOptional<number | null>;
   /**
    * Ubicación del ítem cuando se carga a mano (sin producto detrás). Si el ítem
@@ -40,6 +42,7 @@ ShoppingListItem.init(
   {
     id: { type: DataTypes.INTEGER.UNSIGNED, autoIncrement: true, primaryKey: true },
     householdId: { type: DataTypes.INTEGER.UNSIGNED, allowNull: false },
+    listId: { type: DataTypes.INTEGER.UNSIGNED, allowNull: false },
     productId: { type: DataTypes.INTEGER.UNSIGNED, allowNull: true },
     locationId: { type: DataTypes.INTEGER.UNSIGNED, allowNull: true },
     nombre: { type: DataTypes.STRING(120), allowNull: false },

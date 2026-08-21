@@ -7,8 +7,8 @@ import productosRouter from './productos.js';
 import despensaRouter from './despensa.js';
 import listaRouter from './lista.js';
 import recetasRouter from './recetas.js';
+import alertasRouter from './alertas.js';
 
-/** Monta todos los routers bajo /api. Se irán sumando por fase. */
 const router = Router();
 
 router.use('/health', healthRouter);
@@ -19,5 +19,6 @@ router.use('/products', productosRouter);
 router.use('/pantry', despensaRouter);
 router.use('/shopping', listaRouter);
 router.use('/recipes', recetasRouter);
+router.use('/alerts', alertasRouter);
 
 export default router;

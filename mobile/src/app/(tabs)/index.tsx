@@ -1,12 +1,13 @@
 import { useState } from 'react';
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
-import { Trash2 } from 'lucide-react-native';
+import { Archive, Trash2 } from 'lucide-react-native';
 import { LocationRow } from '@/components/pantry/LocationRow';
 import { LocationSheet } from '@/components/pantry/LocationSheet';
 import { PantryHeader } from '@/components/pantry/PantryHeader';
 import { PantryItemRow } from '@/components/pantry/PantryItemRow';
-import { BottomSheet, Chip, ConfirmDialog, Fab, LocationIcon, Screen, SearchBar, Text } from '@/components/ui';
+import { BottomSheet, Chip, ConfirmDialog, EmptyState, Fab, LocationIcon, Screen, SearchBar, Text } from '@/components/ui';
+import { useAlerts } from '@/hooks/useAlerts';
 import { useHousehold } from '@/hooks/useHousehold';
 import {
   useCreateLocation,
@@ -32,6 +33,7 @@ export default function PantryHome() {
 
   const household = useHousehold();
   const locations = useLocations();
+  const alerts = useAlerts();
 
   const filtering = search.trim().length > 0 || locationId !== null;
   const pantry = usePantry(
@@ -87,7 +89,11 @@ export default function PantryHome() {
 
   return (
     <Screen edges={['top']}>
-      <PantryHeader householdName={household.data?.nombre} />
+      <PantryHeader
+        householdName={household.data?.nombre}
+        alertCount={alerts.data?.alertas.length ?? 0}
+        onAlerts={() => router.push('/alertas')}
+      />
 
       <ScrollView
         contentContainerStyle={styles.content}
@@ -152,9 +158,11 @@ export default function PantryHome() {
             }
           />
         ) : (locations.data ?? []).length === 0 ? (
-          <Text variant="caption" style={styles.empty}>
-            Todavía no tenés ubicaciones. Creá una con el botón + para empezar a cargar productos.
-          </Text>
+          <EmptyState
+            icon={<Archive size={50} color={colors.brand} />}
+            title="Tu despensa está vacía"
+            message="Empezá agregando productos con el botón +"
+          />
         ) : (
           <View style={styles.list}>
             {locations.data?.map((loc) => (

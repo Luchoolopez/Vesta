@@ -95,13 +95,17 @@ service, colocado en `src/services/__tests__/` (o junto al service). `npm test` 
 
 Prioridad de cobertura:
 
-1. **`pantry.service.test.ts`** — la **regla de sugerencia automática** es el core
-   de negocio y hay que testearla sí o sí:
-   - Descontar por debajo del mínimo → crea `ShoppingListItem` con `origen: 'auto'`.
-   - Descontar cuando ya existe el ítem auto → no duplica.
-   - Reponer por encima del mínimo → el ítem auto se marca comprado / se elimina.
-   - Los ítems `manual` **nunca** se tocan automáticamente.
-   - El historial (`ConsumptionLog`) se registra en cada descuento.
+1. **`suggestion.service.test.ts`** — la **regla de qué comprar** es el core de
+   negocio y hay que testearla sí o sí:
+   - Stock por debajo del mínimo → se sugiere; justo en el mínimo → no.
+   - Propone comprar lo que falta para el mínimo, nunca menos de 1.
+   - Vence dentro de la ventana → se sugiere aunque sobre stock; más allá, o ya
+     vencido, no.
+   - Si vence **y** falta stock, gana `por_vencer`.
+   - Lo que ya está pendiente en una lista no se vuelve a sugerir.
+   Y **`pantry.service.test.ts`** para el stock: el historial (`ConsumptionLog`) se
+   registra en cada descuento (por `adjust` y por `update`), y el stock nunca baja
+   de 0.
 2. **`recipe.service.test.ts`** — con `ai.service` **mockeado** (jamás llamar a la
    API real en tests): valida el armado de contexto, el parseo Zod y el manejo de
    una respuesta inválida.
@@ -202,6 +206,7 @@ backend/
       Category.model.ts
       Product.model.ts
       PantryItem.model.ts
+      ShoppingList.model.ts       # N listas por hogar
       ShoppingListItem.model.ts
       ConsumptionLog.model.ts     # historial de consumo (predicción)
       Recipe.model.ts
@@ -223,8 +228,10 @@ backend/
       category.service.ts
       product.service.ts
       barcode.service.ts          # cliente Open Food Facts + cache
-      pantry.service.ts           # descuento + sugerencia + log de consumo
-      shopping.service.ts
+      pantry.service.ts           # descuento de stock + log de consumo
+      shopping.service.ts         # listas e ítems
+      suggestion.service.ts       # qué comprar (calculado, sin filas propias)
+      alert.service.ts            # alertas e insights (derivadas; tips fijos)
       recipe.service.ts           # arma contexto y llama a ai.service
       ai.service.ts               # cliente Gemini (ÚNICO dueño de la API key)
       prediction.service.ts       # (futuro) patrones de consumo
@@ -284,9 +291,11 @@ compartido" ya funciona desde el día 1 sin migración dolorosa después.
 - **PantryItem** (stock): id, household_id, product_id, cantidad, cantidad_minima,
   fecha_vencimiento (nullable), updated_at. `cantidad_minima` = umbral que dispara
   la sugerencia de compra.
-- **ShoppingListItem**: id, household_id, product_id (nullable, permite texto
-  libre), nombre, cantidad, comprado (bool), origen (`manual` | `auto` |
-  `prediccion`), created_at.
+- **ShoppingList**: id, household_id, nombre, created_at. Un hogar tiene **varias**
+  listas ("Compras Semanales", "Asado del Domingo"). Borrarla se lleva sus ítems.
+- **ShoppingListItem**: id, household_id, **list_id**, product_id (nullable, permite
+  texto libre), nombre, cantidad, comprado (bool), repuesto (bool), origen
+  (`manual` | `auto` | `prediccion`), created_at.
 - **ConsumptionLog**: id, household_id, product_id, cantidad (delta consumido),
   fecha. Base para el historial y la predicción de consumo.
 - **Recipe**: id, household_id, titulo, ingredientes (JSON), pasos (TEXT/JSON),
@@ -299,10 +308,19 @@ compartido" ya funciona desde el día 1 sin migración dolorosa después.
 - Product 1—1 PantryItem · 1—N ConsumptionLog · 1—N ShoppingListItem (opcional).
 
 ### Reglas de negocio centrales
-1. **Sugerencia automática**: al descontar stock, si `cantidad <= cantidad_minima`
-   se crea (si no existe) un `ShoppingListItem` con `origen: 'auto'`. Al reponer
-   por encima del mínimo, ese ítem auto se marca comprado/elimina. Los `manual`
-   no se tocan.
+1. **Sugerencias automáticas** (`suggestion.service`): se **calculan al leer**, no
+   son filas. Un producto se sugiere si su stock quedó `< cantidad_minima` **o** si
+   vence dentro de `DIAS_POR_VENCER` (7). Lo que ya está pendiente en alguna lista
+   no se vuelve a sugerir. Para comprarlo hay que **pasarlo antes a una lista**
+   (`POST /shopping/lists/:id/suggestions`); en la tarjeta de sugerencias no se
+   tilda nada.
+
+   > **Por qué calculado y no materializado:** vencer pasa **con el tiempo**, no
+   > cuando alguien toca la despensa. Con la sugerencia como fila creada por un
+   > hook de escritura, un producto que vence mañana no aparecía hasta que alguien
+   > editara su stock. Calculando al leer no hace falta cron y nunca queda vieja.
+   > La comparación de stock es estricta (`<`): estar justo en el mínimo ya está
+   > bien, y con `<=` un producto parado en su mínimo quedaba sugerido para siempre.
 2. **Historial**: cada descuento registra un `ConsumptionLog`.
 3. **Predicción (futuro)**: `prediction.service` analiza los logs para estimar
    "te quedás sin X el día Y" y pre-sugerir con `origen: 'prediccion'`.
@@ -335,13 +353,22 @@ GET    /api/pantry?search=&categoryId=&belowMin=&page=&limit=   stock (paginado 
 POST   /api/pantry                     agregar producto al stock
 PATCH  /api/pantry/:id                 ajustar cantidad (descuento/reposición)
 
-GET    /api/shopping                   lista de compras
-POST   /api/shopping                   agregar ítem manual
-PATCH  /api/shopping/:id               marcar comprado / editar
-DELETE /api/shopping/:id
+GET    /api/shopping/lists                  listas del hogar, con sus ítems
+POST   /api/shopping/lists                  crear lista
+PATCH  /api/shopping/lists/:id              renombrar
+DELETE /api/shopping/lists/:id              borrar lista (y sus ítems)
+DELETE /api/shopping/lists/:id/purchased    vaciar los comprados de esa lista
+POST   /api/shopping/lists/:id/items        agregar ítem manual a la lista
+POST   /api/shopping/lists/:id/suggestions  pasar una sugerencia a la lista
+GET    /api/shopping/suggestions            calculadas: por vencer o bajo mínimo
+PATCH  /api/shopping/items/:id              marcar comprado / editar
+POST   /api/shopping/items/:id/purchase     comprar (y opcionalmente reponer stock)
+DELETE /api/shopping/items/:id
 
 POST   /api/recipes/suggest            recetas con IA (limiter dedicado: 5/h)
 GET    /api/recipes                    recetas guardadas
+
+GET    /api/alerts                     alertas derivadas + tip del día
 ```
 
 ### Paginación y filtros (convención)

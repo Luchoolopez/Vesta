@@ -2,44 +2,88 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   addShoppingItem,
   clearPurchased,
-  listShopping,
+  copySuggestionToList,
+  createShoppingList,
+  listShoppingLists,
+  listSuggestions,
   purchaseShoppingItem,
   removeShoppingItem,
+  removeShoppingList,
+  renameShoppingList,
   updateShoppingItem,
   type AddShoppingInput,
 } from '@/api/shopping.api';
 import { queryKeys } from '@/api/queryKeys';
 
-export function useShopping() {
-  return useQuery({
-    queryKey: queryKeys.shopping,
-    queryFn: listShopping,
-  });
-}
-
-/** Suma a la lista algo que no salió de la despensa. */
-export function useAddShoppingItem() {
+/**
+ * Todo lo de compras cuelga de `['shopping']`, así que una sola invalidación
+ * refresca listas y sugerencias a la vez. Importa: casi toda acción sobre una
+ * lista puede cambiar las sugerencias (que se calculan en el backend).
+ */
+function useShoppingMutation<TArgs, TResult>(
+  mutationFn: (args: TArgs) => Promise<TResult>,
+  alsoInvalidate: readonly (readonly string[])[] = [],
+) {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: (input: AddShoppingInput) => addShoppingItem(input),
+    mutationFn,
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: queryKeys.shopping });
+      for (const key of alsoInvalidate) {
+        void queryClient.invalidateQueries({ queryKey: key });
+      }
     },
   });
+}
+
+export function useShoppingLists() {
+  return useQuery({
+    queryKey: queryKeys.shoppingLists,
+    queryFn: listShoppingLists,
+  });
+}
+
+export function useSuggestions() {
+  return useQuery({
+    queryKey: queryKeys.suggestions,
+    queryFn: listSuggestions,
+  });
+}
+
+// ===== Listas =====
+
+export function useCreateList() {
+  return useShoppingMutation((nombre: string) => createShoppingList(nombre));
+}
+
+export function useRenameList() {
+  return useShoppingMutation(({ id, nombre }: { id: number; nombre: string }) =>
+    renameShoppingList(id, nombre),
+  );
+}
+
+export function useRemoveList() {
+  return useShoppingMutation((id: number) => removeShoppingList(id));
+}
+
+export function useClearPurchased() {
+  return useShoppingMutation((listId: number) => clearPurchased(listId));
+}
+
+// ===== Ítems =====
+
+export function useAddShoppingItem() {
+  return useShoppingMutation(({ listId, ...input }: AddShoppingInput & { listId: number }) =>
+    addShoppingItem(listId, input),
+  );
 }
 
 /** Marca (o desmarca) un ítem como comprado. */
 export function useToggleShoppingItem() {
-  const queryClient = useQueryClient();
-
-  return useMutation({
-    mutationFn: ({ id, comprado }: { id: number; comprado: boolean }) =>
-      updateShoppingItem(id, { comprado }),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: queryKeys.shopping });
-    },
-  });
+  return useShoppingMutation(({ id, comprado }: { id: number; comprado: boolean }) =>
+    updateShoppingItem(id, { comprado }),
+  );
 }
 
 /**
@@ -47,38 +91,23 @@ export function useToggleShoppingItem() {
  * y los contadores cambian al reponer.
  */
 export function usePurchaseShoppingItem() {
-  const queryClient = useQueryClient();
-
-  return useMutation({
-    mutationFn: ({ id, cantidad, reponer }: { id: number; cantidad?: number; reponer: boolean }) =>
+  return useShoppingMutation(
+    ({ id, cantidad, reponer }: { id: number; cantidad?: number; reponer: boolean }) =>
       purchaseShoppingItem(id, { cantidad, reponer }),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: queryKeys.shopping });
-      void queryClient.invalidateQueries({ queryKey: ['pantry'] });
-      void queryClient.invalidateQueries({ queryKey: queryKeys.locations });
-    },
-  });
-}
-
-/** Vacía los comprados de la lista. */
-export function useClearPurchased() {
-  const queryClient = useQueryClient();
-
-  return useMutation({
-    mutationFn: clearPurchased,
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: queryKeys.shopping });
-    },
-  });
+    [['pantry'], queryKeys.locations],
+  );
 }
 
 export function useRemoveShoppingItem() {
-  const queryClient = useQueryClient();
+  return useShoppingMutation((id: number) => removeShoppingItem(id));
+}
 
-  return useMutation({
-    mutationFn: (id: number) => removeShoppingItem(id),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: queryKeys.shopping });
-    },
-  });
+// ===== Sugerencias =====
+
+/** Pasa una sugerencia a una lista: deja de sugerirse y aparece como ítem. */
+export function useCopySuggestion() {
+  return useShoppingMutation(
+    ({ listId, productId, cantidad }: { listId: number; productId: number; cantidad: number }) =>
+      copySuggestionToList(listId, productId, cantidad),
+  );
 }

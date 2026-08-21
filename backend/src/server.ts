@@ -9,8 +9,8 @@ async function bootstrap() {
 
   const app = createApp();
   app.listen(config.port, () => {
-    console.log(`🚀 Vesta backend en http://localhost:${config.port}`);
-    console.log(`   Health: http://localhost:${config.port}/api/health`);
+    console.log(`Vesta backend en http://localhost:${config.port}`);
+    console.log(`Health: http://localhost:${config.port}/api/health`);
   });
 }
 

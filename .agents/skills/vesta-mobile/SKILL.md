@@ -26,8 +26,11 @@ el súper (mirar la lista).
 - **Tabs inferiores** (bottom tabs), 4 secciones:
   1. **Despensa** — el inventario. Lista por categorías, con `+ / −` para ajustar
      stock rápido y badge cuando un producto está bajo el mínimo.
-  2. **Lista** — la lista de compras. Ítems con checkbox; los auto-sugeridos
-     marcados con un ícono distinto de los manuales. Pensada para el súper.
+  2. **Lista** — **acordeón de listas**: el hogar tiene varias ("Compras
+     Semanales", "Asado del Domingo") y cada una se pliega/despliega en la misma
+     pantalla. Arriba, fija, la tarjeta de **Sugerencias** (por vencer o bajo el
+     mínimo): sus ítems no se tildan, se **pasan a una lista** con `+`. Pensada
+     para el súper.
   3. **Recetas** — botón "¿Qué cocino?" que llama a la IA con el stock actual +
      recetas guardadas.
   4. **Perfil** — cuenta, logout, ajustes.
@@ -124,7 +127,7 @@ mobile/
     components/
       ui/                         # Button, Card, Input, SearchBar, Sheet, Badge...
       pantry/                     # PantryCard, QuantityStepper...
-      shopping/                   # ShoppingItem...
+      shopping/                   # ShoppingListCard, SuggestionsCard, PickListSheet...
     context/
       AuthContext.tsx             # token en secure-store, user actual
     theme/
@@ -202,6 +205,7 @@ Ya implementados y verificados contra el diseño:
 | `Select` | desplegable que expande las opciones debajo del campo |
 | `BottomSheet` | hoja inferior con fondo atenuado y manija |
 | `ConfirmDialog` | tarjeta de confirmación centrada; `destructive` la pinta en rojo |
+| `EmptyState` | estado vacío de pantalla: ilustración 110 con tinte, título, bajada y CTA opcional |
 
 **Capas (`BottomSheet`, `ConfirmDialog`):** se dibujan como `View` absolutos, no
 con el `Modal` de React Native. Van como **hijas directas de `Screen`** — dentro
@@ -246,7 +250,7 @@ que los nombres mapean 1:1 (`refrigerator`, `shelving-unit`, `snowflake`, `leaf`
 | Login / Register | `POST /api/auth/login`, `/register`, `/refresh` |
 | Despensa | `GET /api/pantry?search=&page=`, `POST /api/pantry`, `PATCH /api/pantry/:id`, `GET /api/categories` |
 | Escanear | `GET /api/products/barcode/:code` (autocompleta el alta) |
-| Lista | `GET /api/shopping`, `POST /api/shopping`, `PATCH /api/shopping/:id`, `DELETE /api/shopping/:id` |
+| Lista | `GET /api/shopping/lists`, `GET /api/shopping/suggestions`, `POST /api/shopping/lists`, `POST /api/shopping/lists/:id/items`, `POST /api/shopping/lists/:id/suggestions`, `PATCH /api/shopping/items/:id` |
 | Recetas | `POST /api/recipes/suggest`, `GET /api/recipes` |
 | Perfil / Hogar | `GET /api/household`, `POST /api/household/invite`, `/join` |
 

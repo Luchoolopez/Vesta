@@ -73,7 +73,7 @@ const styles = StyleSheet.create({
     gap: spacing.xl,
   },
   cardDone: {
-    opacity: 0.5,
+    opacity: 0.6,
   },
   pressed: {
     opacity: 0.75,

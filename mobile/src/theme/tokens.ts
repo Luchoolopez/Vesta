@@ -31,6 +31,10 @@ export const colors = {
   danger: '#dc2626',
   /** Fondo suave del ícono de peligro. */
   dangerSoft: '#fef2f2',
+  /** Ámbar de advertencia: alertas de vencimiento. */
+  warning: '#f59e0b',
+  /** Fondo suave del ícono de advertencia. */
+  warningSoft: '#fef3c7',
 
   /** Texto principal. */
   text: '#111827',

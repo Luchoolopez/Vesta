@@ -1,60 +1,94 @@
 import { useMemo, useState } from 'react';
-import { ActivityIndicator, LayoutAnimation, Pressable, RefreshControl, ScrollView, Share, StyleSheet, View } from 'react-native';
-import { ChevronDown, ChevronUp, Share2, Trash2 } from 'lucide-react-native';
+import {
+  ActivityIndicator,
+  LayoutAnimation,
+  Pressable,
+  RefreshControl,
+  ScrollView,
+  Share,
+  StyleSheet,
+  View,
+} from 'react-native';
+import { Plus, Share2, ShoppingBag, Trash2 } from 'lucide-react-native';
 import { AddManualSheet, type AddManualValues } from '@/components/shopping/AddManualSheet';
 import { ConfirmPurchaseSheet } from '@/components/shopping/ConfirmPurchaseSheet';
-import { ShoppingItemCard } from '@/components/shopping/ShoppingItemCard';
-import { ConfirmDialog, Fab, Screen, Text } from '@/components/ui';
+import { ListNameSheet } from '@/components/shopping/ListNameSheet';
+import { PickListSheet } from '@/components/shopping/PickListSheet';
+import { ShoppingListCard } from '@/components/shopping/ShoppingListCard';
+import { SuggestionsCard } from '@/components/shopping/SuggestionsCard';
+import { BottomSheet, ConfirmDialog, EmptyState, Screen, Text } from '@/components/ui';
 import {
   useAddShoppingItem,
-  useClearPurchased,
+  useCopySuggestion,
+  useCreateList,
   usePurchaseShoppingItem,
-  useShopping,
+  useRemoveList,
+  useRenameList,
+  useShoppingLists,
+  useSuggestions,
   useToggleShoppingItem,
 } from '@/hooks/useShopping';
 import { ApiError } from '@/api/client';
-import type { ShoppingItem } from '@/api/shopping.api';
+import type { ShoppingItem, ShoppingList, Sugerencia } from '@/api/shopping.api';
 import { colors, fonts, fontSizes, radii, sizes, spacing } from '@/theme';
 
-/** Ítems sin ubicación (ni propia ni heredada del producto). */
-const SIN_UBICACION = 'Otros';
-
-function groupByLocation(items: ShoppingItem[]): [string, ShoppingItem[]][] {
-  const groups = new Map<string, ShoppingItem[]>();
-  for (const item of items) {
-    // Los manuales traen ubicación propia; los automáticos la heredan del producto.
-    const key = item.location?.nombre ?? item.product?.location?.nombre ?? SIN_UBICACION;
-    const list = groups.get(key);
-    if (list) list.push(item);
-    else groups.set(key, [item]);
-  }
-  // "Otros" siempre al final; el resto alfabético.
-  return [...groups.entries()].sort(([a], [b]) => {
-    if (a === SIN_UBICACION) return 1;
-    if (b === SIN_UBICACION) return -1;
-    return a.localeCompare(b);
-  });
-}
+/** La tarjeta de sugerencias no es una lista, así que necesita su propia key. */
+const SUGERENCIAS = 'sugerencias';
 
 export default function Lista() {
-  const shopping = useShopping();
-  const toggle = useToggleShoppingItem();
-  const addItem = useAddShoppingItem();
-  const purchase = usePurchaseShoppingItem();
-  const clearPurchased = useClearPurchased();
+  const lists = useShoppingLists();
+  const suggestions = useSuggestions();
 
-  const [sheetOpen, setSheetOpen] = useState(false);
-  const [addError, setAddError] = useState<string | null>(null);
-  /** Ítem a confirmar como comprado (abre la hoja de reposición). */
+  const createList = useCreateList();
+  const renameList = useRenameList();
+  const removeList = useRemoveList();
+  const addItem = useAddShoppingItem();
+  const toggle = useToggleShoppingItem();
+  const purchase = usePurchaseShoppingItem();
+  const copySuggestion = useCopySuggestion();
+
+  // Arranca con las sugerencias abiertas: es lo que se mira primero.
+  const [expanded, setExpanded] = useState<Set<string | number>>(new Set([SUGERENCIAS]));
+  const [nameSheetOpen, setNameSheetOpen] = useState(false);
+  const [renombrando, setRenombrando] = useState<ShoppingList | null>(null);
+  const [opciones, setOpciones] = useState<ShoppingList | null>(null);
+  const [aBorrar, setABorrar] = useState<ShoppingList | null>(null);
+  const [agregandoA, setAgregandoA] = useState<ShoppingList | null>(null);
+  const [mandandoALista, setMandandoALista] = useState<Sugerencia | null>(null);
   const [confirming, setConfirming] = useState<ShoppingItem | null>(null);
-  const [purchasedOpen, setPurchasedOpen] = useState(true);
-  const [clearOpen, setClearOpen] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const listas = useMemo(() => lists.data ?? [], [lists.data]);
+  const sugerencias = useMemo(() => suggestions.data ?? [], [suggestions.data]);
+
+  /** Todo lo pendiente de todas las listas: alimenta el badge y el compartir. */
+  const pendientes = useMemo(
+    () => listas.flatMap((l) => l.items.filter((i) => !i.comprado)),
+    [listas],
+  );
+
+  const itemsPorId = useMemo(() => {
+    const map = new Map<number, ShoppingItem>();
+    for (const lista of listas) for (const item of lista.items) map.set(item.id, item);
+    return map;
+  }, [listas]);
+
+  const toggleExpanded = (key: string | number) => {
+    setExpanded((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  };
 
   /**
    * Tildar pide confirmación para poder reponer el stock. Destildar (o un ítem
    * sin producto, que no tiene stock que reponer) se resuelve directo.
    */
-  const onToggleItem = (item: ShoppingItem) => {
+  const onToggleItem = (itemId: number) => {
+    const item = itemsPorId.get(itemId);
+    if (!item) return;
     if (item.comprado || !item.product) {
       toggle.mutate({ id: item.id, comprado: !item.comprado });
       return;
@@ -68,35 +102,76 @@ export default function Lista() {
     setConfirming(null);
   };
 
-  const onAdd = async (values: AddManualValues) => {
-    setAddError(null);
+  const onSubmitName = async (nombre: string) => {
+    setError(null);
     try {
-      await addItem.mutateAsync(values);
+      if (renombrando) {
+        await renameList.mutateAsync({ id: renombrando.id, nombre });
+      } else {
+        const creada = await createList.mutateAsync(nombre);
+        // Una lista recién creada se abre sola: si no, queda vacía y colapsada.
+        setExpanded((prev) => new Set(prev).add(creada.id));
+      }
       LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
-      setSheetOpen(false);
+      setNameSheetOpen(false);
+      setRenombrando(null);
     } catch (err) {
-      setAddError(err instanceof ApiError ? err.message : 'No pudimos agregar el producto');
+      setError(err instanceof ApiError ? err.message : 'No pudimos guardar la lista');
     }
   };
 
-  const items = useMemo(() => shopping.data ?? [], [shopping.data]);
-  const pendientes = useMemo(() => items.filter((i) => !i.comprado), [items]);
-  const comprados = useMemo(() => items.filter((i) => i.comprado), [items]);
-  // Los pendientes se agrupan por ubicación (así se recorre el súper);
-  // los comprados van todos juntos en su propia sección.
-  const grupos = useMemo(() => groupByLocation(pendientes), [pendientes]);
+  const onAddItem = async (values: AddManualValues) => {
+    if (!agregandoA) return;
+    setError(null);
+    try {
+      await addItem.mutateAsync({ listId: agregandoA.id, ...values });
+      LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+      setAgregandoA(null);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'No pudimos agregar el producto');
+    }
+  };
 
-  const onClearPurchased = async () => {
-    await clearPurchased.mutateAsync();
+  const onPickList = async (listId: number) => {
+    if (!mandandoALista) return;
+    try {
+      await copySuggestion.mutateAsync({
+        listId,
+        productId: mandandoALista.productId,
+        cantidad: mandandoALista.cantidadSugerida,
+      });
+      LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+      setExpanded((prev) => new Set(prev).add(listId));
+      setMandandoALista(null);
+    } catch {
+      setMandandoALista(null);
+    }
+  };
+
+  const onRemoveList = async () => {
+    if (!aBorrar) return;
+    await removeList.mutateAsync(aBorrar.id);
     LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
-    setClearOpen(false);
+    setABorrar(null);
   };
 
   const onShare = async () => {
     if (pendientes.length === 0) return;
-    const lineas = pendientes.map((i) => `• ${i.nombre} — ${i.cantidad} ${i.product?.unidad ?? ''}`.trim());
-    await Share.share({ message: `Lista de compras\n\n${lineas.join('\n')}` });
+    const bloques = listas
+      .filter((l) => l.items.some((i) => !i.comprado))
+      .map((l) => {
+        const lineas = l.items
+          .filter((i) => !i.comprado)
+          .map((i) => `• ${i.nombre} — ${i.cantidad} ${i.product?.unidad ?? ''}`.trim());
+        return `${l.nombre}\n${lineas.join('\n')}`;
+      });
+    await Share.share({ message: `Lista de compras\n\n${bloques.join('\n\n')}` });
   };
+
+  const cargando = lists.isLoading || suggestions.isLoading;
+  const refrescando =
+    (lists.isRefetching && !lists.isLoading) ||
+    (suggestions.isRefetching && !suggestions.isLoading);
 
   return (
     <Screen edges={['top']}>
@@ -133,99 +208,103 @@ export default function Lista() {
         keyboardShouldPersistTaps="handled"
         refreshControl={
           <RefreshControl
-            refreshing={shopping.isRefetching && !shopping.isLoading}
-            onRefresh={() => void shopping.refetch()}
+            refreshing={refrescando}
+            onRefresh={() => {
+              void lists.refetch();
+              void suggestions.refetch();
+            }}
             tintColor={colors.brand}
           />
         }
       >
-        {shopping.isLoading ? (
+        <View style={styles.listsHeader}>
+          <Text style={styles.listsTitle}>Mis Listas</Text>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Crear lista"
+            onPress={() => {
+              setRenombrando(null);
+              setError(null);
+              setNameSheetOpen(true);
+            }}
+            style={({ pressed }) => [styles.addListBtn, pressed && styles.pressed]}
+          >
+            <Plus size={sizes.iconMd} color={colors.textOnBrand} />
+          </Pressable>
+        </View>
+
+        {cargando ? (
           <ActivityIndicator color={colors.brand} style={styles.loader} />
-        ) : items.length === 0 ? (
-          <Text variant="caption" style={styles.empty}>
-            No te falta nada por ahora. Cuando un producto baje de su mínimo, aparece acá solo.
-          </Text>
         ) : (
-          <>
-            {grupos.map(([ubicacion, delGrupo]) => (
-              <View key={ubicacion} style={styles.section}>
-                <Text style={styles.sectionTitle}>{ubicacion}</Text>
-                {delGrupo.map((item) => (
-                  <ShoppingItemCard
-                    key={item.id}
-                    item={item}
-                    onToggle={() => {
-                      LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
-                      onToggleItem(item);
-                    }}
-                  />
-                ))}
-              </View>
-            ))}
-
-            {comprados.length > 0 ? (
-              <View style={styles.section}>
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel="Mostrar u ocultar comprados"
-                  accessibilityState={{ expanded: purchasedOpen }}
-                  onPress={() => {
-                    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
-                    setPurchasedOpen((o) => !o);
-                  }}
-                  style={styles.purchasedHeader}
-                >
-                  <View style={styles.purchasedTitleBlock}>
-                    <Text style={styles.purchasedTitle}>Comprados</Text>
-                    <View style={styles.countBadge}>
-                      <Text style={styles.countBadgeText}>{comprados.length}</Text>
-                    </View>
-                  </View>
-                  {purchasedOpen ? (
-                    <ChevronUp size={sizes.iconSm} color={colors.textSubtle} />
-                  ) : (
-                    <ChevronDown size={sizes.iconSm} color={colors.textSubtle} />
-                  )}
-                </Pressable>
-
-                {purchasedOpen ? (
-                  <>
-                    {comprados.map((item) => (
-                      <ShoppingItemCard
-                        key={item.id}
-                        item={item}
-                        onToggle={() => {
-                          LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
-                          onToggleItem(item);
-                        }}
-                      />
-                    ))}
-
-                    <Pressable
-                      accessibilityRole="button"
-                      onPress={() => setClearOpen(true)}
-                      style={({ pressed }) => [styles.clearAction, pressed && styles.pressed]}
-                    >
-                      <Text style={styles.clearLabel}>Vaciar comprados</Text>
-                    </Pressable>
-                  </>
-                ) : null}
-              </View>
+          <View style={styles.cards}>
+            {/* Las sugerencias van primero: son lo que el hogar necesita ya. */}
+            {sugerencias.length > 0 ? (
+              <SuggestionsCard
+                suggestions={sugerencias}
+                expanded={expanded.has(SUGERENCIAS)}
+                onToggleExpand={() => toggleExpanded(SUGERENCIAS)}
+                onAddToList={setMandandoALista}
+              />
             ) : null}
-          </>
+
+            {listas.length === 0 ? (
+              <EmptyState
+                icon={<ShoppingBag size={50} color={colors.brand} />}
+                title="No tenés listas todavía"
+                message="Creá tu primera lista de compras tocando el botón +"
+              />
+            ) : (
+              listas.map((list) => (
+                <ShoppingListCard
+                  key={list.id}
+                  list={list}
+                  expanded={expanded.has(list.id)}
+                  onToggleExpand={() => toggleExpanded(list.id)}
+                  onToggleItem={onToggleItem}
+                  onAddProduct={() => {
+                    setError(null);
+                    setAgregandoA(list);
+                  }}
+                  onOptions={() => setOpciones(list)}
+                />
+              ))
+            )}
+          </View>
         )}
       </ScrollView>
 
-      <View style={styles.fab}>
-        <Fab accessibilityLabel="Agregar a la lista" onPress={() => setSheetOpen(true)} />
-      </View>
+      <ListNameSheet
+        visible={nameSheetOpen}
+        initialName={renombrando?.nombre ?? ''}
+        onClose={() => {
+          setNameSheetOpen(false);
+          setRenombrando(null);
+        }}
+        onSubmit={onSubmitName}
+        saving={createList.isPending || renameList.isPending}
+        error={error}
+      />
 
       <AddManualSheet
-        visible={sheetOpen}
-        onClose={() => setSheetOpen(false)}
-        onSubmit={onAdd}
+        visible={agregandoA !== null}
+        onClose={() => setAgregandoA(null)}
+        onSubmit={onAddItem}
         saving={addItem.isPending}
-        error={addError}
+        error={error}
+      />
+
+      <PickListSheet
+        sugerencia={mandandoALista}
+        lists={listas}
+        onClose={() => setMandandoALista(null)}
+        onPick={onPickList}
+        onCreateList={() => {
+          setMandandoALista(null);
+          setRenombrando(null);
+          setError(null);
+          setNameSheetOpen(true);
+        }}
+        saving={copySuggestion.isPending}
       />
 
       <ConfirmPurchaseSheet
@@ -235,15 +314,48 @@ export default function Lista() {
         saving={purchase.isPending}
       />
 
+      {/* Menú de la lista tocando "⋯" */}
+      <BottomSheet
+        visible={opciones !== null}
+        onClose={() => setOpciones(null)}
+        title={opciones?.nombre}
+      >
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => {
+            setRenombrando(opciones);
+            setOpciones(null);
+            setError(null);
+            setNameSheetOpen(true);
+          }}
+          style={({ pressed }) => [styles.menuItem, pressed && styles.pressed]}
+        >
+          <Text variant="body">Renombrar lista</Text>
+        </Pressable>
+
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => {
+            setABorrar(opciones);
+            setOpciones(null);
+          }}
+          style={({ pressed }) => [styles.menuItem, pressed && styles.pressed]}
+        >
+          <Text variant="body" color={colors.danger}>
+            Eliminar lista
+          </Text>
+        </Pressable>
+      </BottomSheet>
+
       <ConfirmDialog
-        visible={clearOpen}
+        visible={aBorrar !== null}
         destructive
         icon={<Trash2 size={sizes.iconLg} color={colors.danger} />}
-        title={`¿Eliminar ${comprados.length} ${comprados.length === 1 ? 'ítem comprado' : 'ítems comprados'}?`}
-        message="Esta acción limpiará permanentemente tu lista de los productos que ya compraste."
-        loading={clearPurchased.isPending}
-        onConfirm={onClearPurchased}
-        onCancel={() => setClearOpen(false)}
+        title={`¿Eliminar "${aBorrar?.nombre}"?`}
+        message="Se borrará la lista con todos sus productos. Tu despensa no se toca."
+        loading={removeList.isPending}
+        onConfirm={onRemoveList}
+        onCancel={() => setABorrar(null)}
       />
     </Screen>
   );
@@ -293,66 +405,35 @@ const styles = StyleSheet.create({
   },
   content: {
     paddingHorizontal: spacing.screen,
-    paddingVertical: spacing.xl,
-    // Aire para que el FAB no tape la última tarjeta.
-    paddingBottom: 96,
+    paddingBottom: spacing['5xl'],
     gap: spacing['4xl'],
   },
-  fab: {
-    position: 'absolute',
-    right: spacing.screen,
-    bottom: spacing.screen,
-  },
-  section: {
-    gap: spacing.lg,
-  },
-  sectionTitle: {
-    fontFamily: fonts.headingBold,
-    fontSize: fontSizes.md,
-    color: colors.textMuted,
-  },
-  purchasedHeader: {
+  listsHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingTop: spacing.md,
+    paddingTop: spacing.xl,
   },
-  purchasedTitleBlock: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-  },
-  purchasedTitle: {
+  listsTitle: {
     fontFamily: fonts.headingBold,
     fontSize: fontSizes.md,
-    color: colors.textSubtle,
-  },
-  countBadge: {
-    paddingHorizontal: spacing.sm,
-    paddingVertical: spacing.xxs,
-    backgroundColor: colors.border,
-    borderRadius: radii.md,
-  },
-  countBadgeText: {
-    fontFamily: fonts.bodySemibold,
-    fontSize: fontSizes.tab,
     color: colors.textMuted,
   },
-  clearAction: {
+  addListBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: colors.brand,
     alignItems: 'center',
-    paddingTop: spacing.xl,
-    paddingBottom: spacing.md,
+    justifyContent: 'center',
   },
-  clearLabel: {
-    fontFamily: fonts.bodySemibold,
-    fontSize: fontSizes.sm,
-    color: colors.danger,
+  cards: {
+    gap: spacing.xl,
   },
   loader: {
     marginTop: spacing['5xl'],
   },
-  empty: {
-    textAlign: 'center',
-    marginTop: spacing['5xl'],
+  menuItem: {
+    paddingVertical: spacing.xl,
   },
 });

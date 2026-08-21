@@ -34,3 +34,5 @@ export { ScreenHeader } from './ScreenHeader';
 export type { ScreenHeaderProps } from './ScreenHeader';
 export { Screen } from './Screen';
 export type { ScreenProps } from './Screen';
+export { EmptyState } from './EmptyState';
+export type { EmptyStateProps } from './EmptyState';
