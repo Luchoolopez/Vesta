@@ -5,6 +5,7 @@ import { Archive, Trash2 } from 'lucide-react-native';
 import { LocationRow } from '@/components/pantry/LocationRow';
 import { LocationSheet } from '@/components/pantry/LocationSheet';
 import { PantryHeader } from '@/components/pantry/PantryHeader';
+import { useHeaderScroll } from '@/hooks/useHeaderScroll';
 import { PantryItemRow } from '@/components/pantry/PantryItemRow';
 import { BottomSheet, Chip, ConfirmDialog, EmptyState, Fab, LocationIcon, Screen, SearchBar, Text } from '@/components/ui';
 import { useAlerts } from '@/hooks/useAlerts';
@@ -20,6 +21,9 @@ import { ApiError } from '@/api/client';
 import type { IconoUbicacion, Location } from '@/api/location.api';
 import { colors, fonts, fontSizes, radii, sizes, spacing } from '@/theme';
 
+/** Alto del PantryHeader: saludo (2 líneas) + su padding vertical. */
+const ALTO_HEADER_DESPENSA = 76;
+
 /**
  * Despensa (pantry-home).
  *
@@ -28,6 +32,7 @@ import { colors, fonts, fontSizes, radii, sizes, spacing } from '@/theme';
  * - Con búsqueda o ubicación elegida → productos de ese recorte.
  */
 export default function PantryHome() {
+  const { scrolled, scrollProps } = useHeaderScroll();
   const [search, setSearch] = useState('');
   const [locationId, setLocationId] = useState<number | null>(null);
 
@@ -93,9 +98,11 @@ export default function PantryHome() {
         householdName={household.data?.nombre}
         alertCount={alerts.data?.alertas.length ?? 0}
         onAlerts={() => router.push('/alertas')}
+        scrolled={scrolled}
       />
 
       <ScrollView
+        {...scrollProps}
         contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
@@ -279,7 +286,8 @@ function PantryList({
 const styles = StyleSheet.create({
   content: {
     paddingHorizontal: spacing.screen,
-    paddingTop: spacing.xl,
+    // El header flota por encima del scroll: hay que dejarle el lugar.
+    paddingTop: ALTO_HEADER_DESPENSA + spacing.xl,
     // Aire para que el FAB no tape la última fila.
     paddingBottom: 96,
     gap: spacing.xl,

@@ -519,6 +519,53 @@ un helper `parseId` en `utils/` y reemplazar los `Number(req.params.id)`.
 - "Cerrar Sesión" pasó **adentro** de la tarjeta de perfil, separado por un divisor.
 - El nombre del autor linkea a https://luciano-portafolio.vercel.app/ .
 
+### Headers translúcidos + perfil más compacto (21/08)
+- **Perfil más corto**: la tarjeta arrancaba a 180px del borde. Ahora arranca a
+  **144px**. Se bajó el padding vertical del `ScreenHeader` (16→10, afecta a
+  todas las pantallas de detalle) y el avatar pasó de 80 a 64.
+- **Headers translúcidos al scrollear** (idea tomada de la navbar de Stixian):
+  el header queda **fijo** por encima del contenido y, apenas se pasa el umbral
+  de 12px, aparece un fondo con desenfoque + borde inferior. Arriba de todo es
+  transparente.
+  - `useHeaderScroll` cambia el estado **una sola vez al cruzar el umbral**, no
+    en cada píxel: si no, serían 60 re-renders por segundo scrolleando.
+  - `HeaderFondo` es una capa aparte **detrás** del contenido del header: si el
+    `BlurView` envolviera al título, lo desenfocaría también.
+  - En Android `expo-blur` es caro, así que ahí va un fondo casi opaco: se ve
+    parecido y no cuesta nada.
+  - Como el header flota, las pantallas reservan su alto con `paddingTop`
+    (`ALTO_HEADER` en las de detalle, `ALTO_HEADER_DESPENSA` en la despensa).
+
+### Ajustes de UX + testing del frontend (21/08, noche)
+- **Perfil**: se sacaron la subida de foto (queda solo el avatar con iniciales) y
+  el botón de agregar miembros. `invitar-miembro` y sus endpoints siguen en el
+  código, pero **ya no se llega desde ningún lado**: la pantalla quedó huérfana
+  a propósito hasta que se decida reactivar la función.
+- **Select**: la lista se despliega con animación de alto + opacidad y la flecha
+  rota (antes aparecía de golpe). Para animar el alto hay que conocerlo: las
+  opciones se miden con `onLayout` en una capa absoluta y el contenedor las
+  recorta mientras crece. Cerrada queda sin toques y fuera del lector de pantalla.
+- **BottomSheet**: se sube junto con el teclado (`keyboardWillShow` en iOS) y se
+  le recorta el alto máximo, así deja de quedar tapada al editar. Se sacó el
+  `automaticallyAdjustKeyboardInsets` del scroll interno para no compensar dos veces.
+
+### Testing del frontend
+- `jest-expo` + `@testing-library/react-native`, `npm test` en `mobile/`.
+  **41 tests** en 5 suites: `fecha`, `perfil`, `Select`, `BottomSheet`, `receipt.api`.
+- Se extrajo a `utils/perfil.ts` el cálculo de "qué cambió" del perfil, que estaba
+  dentro del componente y no se podía probar sin renderizar la pantalla.
+
+**Tres cosas que costaron y conviene recordar:**
+1. En RNTL 14 `render` es **asíncrono**: sin `await` devuelve una promesa y las
+   queries fallan con "render function has not been called".
+2. `fireEvent.press` **no dispara** el `onPress` de un `Pressable` (RN lo maneja
+   con eventos de responder). Hay que usar `userEvent`, que además deja correr
+   las animaciones con timers reales.
+3. Los cambios de estado que vienen de un listener nativo necesitan
+   `await act(async () => ...)`; con `act` sincrónico el re-render no se aplica.
+- `lucide-react-native` se publica como `.mjs` y jest no transpila esa extensión:
+  está mockeado en `jest.setup.ts` con un Proxy que devuelve un ícono por nombre.
+
 ### Alacena: se sacó el avatar del encabezado
 Quedó solo la campana de alertas. Al perfil se entra por su pestaña, y tener dos
 accesos a lo mismo era ruido. `PantryHeader` perdió la prop `avatarUrl`.

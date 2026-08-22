@@ -18,6 +18,11 @@ import { spacing } from '@/theme';
 export type FormScreenProps = {
   children: ReactNode;
   contentStyle?: StyleProp<ViewStyle>;
+  /**
+   * Se llama además del manejo interno del teclado. Sirve para que la pantalla
+   * sepa cuánto se scrolleó (ver `useHeaderScroll`).
+   */
+  onScroll?: (e: NativeSyntheticEvent<NativeScrollEvent>) => void;
 };
 
 /** Aire que queda entre el campo enfocado y el borde del teclado. */
@@ -34,7 +39,7 @@ const MARGIN = 16;
  *    cada `Input` avisa por contexto cuándo toma foco y, si el teclado lo tapa,
  *    la pantalla scrollea lo justo y necesario.
  */
-export function FormScreen({ children, contentStyle }: FormScreenProps) {
+export function FormScreen({ children, contentStyle, onScroll: onScrollExterno }: FormScreenProps) {
   const scrollRef = useRef<ScrollView>(null);
   const scrollY = useRef(0);
   const [keyboardHeight, setKeyboardHeight] = useState(0);
@@ -56,9 +61,13 @@ export function FormScreen({ children, contentStyle }: FormScreenProps) {
     };
   }, []);
 
-  const onScroll = useCallback((e: NativeSyntheticEvent<NativeScrollEvent>) => {
-    scrollY.current = e.nativeEvent.contentOffset.y;
-  }, []);
+  const onScroll = useCallback(
+    (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+      scrollY.current = e.nativeEvent.contentOffset.y;
+      onScrollExterno?.(e);
+    },
+    [onScrollExterno],
+  );
 
   const ensureVisible = useCallback(
     (inputBottomY: number) => {

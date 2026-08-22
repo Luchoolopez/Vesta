@@ -1,13 +1,17 @@
 import { useEffect, useState } from 'react';
 import { Linking, Pressable, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
-import { Camera, Coffee, Pencil, UserPlus } from 'lucide-react-native';
+import { Coffee, Pencil } from 'lucide-react-native';
 import { FormScreen } from '@/components/FormScreen';
-import { Button, Input, Screen, ScreenHeader, Text } from '@/components/ui';
+import { ALTO_HEADER, Button, Input, Screen, ScreenHeader, Text } from '@/components/ui';
+import { useHeaderScroll } from '@/hooks/useHeaderScroll';
 import { useAuth } from '@/context/AuthContext';
 import { ApiError } from '@/api/client';
-import type { UpdateMeInput } from '@/api/auth.api';
+import { calcularCambiosPerfil, iniciales } from '@/utils/perfil';
 import { colors, fonts, fontSizes, radii, shadows, sizes, spacing } from '@/theme';
+
+/** Contacto para reportar errores. Cambiar acá si se usa otra casilla. */
+const EMAIL = 'luchoolopez2810@gmail.com';
 
 /** Portfolio del autor, linkeado desde la tarjeta del proyecto. */
 const PORTFOLIO_URL = 'https://luciano-portafolio.vercel.app/';
@@ -15,14 +19,9 @@ const PORTFOLIO_URL = 'https://luciano-portafolio.vercel.app/';
 /** Link de Cafecito. Sale de env para no dejar la cuenta hardcodeada. */
 const CAFECITO_URL = process.env.EXPO_PUBLIC_CAFECITO_URL ?? 'https://cafecito.app/';
 
-/** Iniciales para el avatar mientras no haya foto. */
-function iniciales(nombre?: string | null, apellido?: string | null) {
-  const letras = `${nombre?.trim()[0] ?? ''}${apellido?.trim()[0] ?? ''}`;
-  return letras.toUpperCase() || '?';
-}
-
 export default function Perfil() {
   const { user, signOut, updateProfile } = useAuth();
+  const { scrolled, scrollProps } = useHeaderScroll();
 
   /**
    * Arranca en modo lectura, como el diseño. "Editar perfil" convierte los
@@ -38,6 +37,7 @@ export default function Perfil() {
   const [error, setError] = useState<string | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
 
+  const EMAIL = 'Luchoolopez2810@gmail.com'
   // Los campos siguen al usuario: al entrar y cada vez que se guarda.
   useEffect(() => {
     setNombre(user?.nombre ?? '');
@@ -59,11 +59,7 @@ export default function Perfil() {
     setError(null);
     setAviso(null);
 
-    // Solo se manda lo que cambió; los opcionales vacíos viajan como null.
-    const cambios: UpdateMeInput = {};
-    if (nombre.trim() !== user?.nombre) cambios.nombre = nombre.trim();
-    if ((apellido.trim() || null) !== user?.apellido) cambios.apellido = apellido.trim() || null;
-    if (email.trim().toLowerCase() !== user?.email) cambios.email = email.trim();
+    const cambios = calcularCambiosPerfil(user, { nombre, apellido, email });
 
     if (Object.keys(cambios).length === 0) {
       setEditando(false);
@@ -88,36 +84,11 @@ export default function Perfil() {
 
   return (
     <Screen edges={['top']}>
-      <ScreenHeader
-        title="Mi Perfil"
-        onBack={onBack}
-        right={
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Agregar miembro al hogar"
-            hitSlop={8}
-            onPress={() => router.push('/invitar-miembro')}
-            style={({ pressed }) => (pressed ? styles.pressed : null)}
-          >
-            <UserPlus size={sizes.iconLg} color={colors.brand} />
-          </Pressable>
-        }
-      />
+      <ScreenHeader title="Mi Perfil" onBack={onBack} floating scrolled={scrolled} />
 
-      <FormScreen contentStyle={styles.content}>
-        <View style={styles.avatarContainer}>
-          <View style={styles.avatar}>
-            <Text style={styles.avatarText}>{iniciales(user?.nombre, user?.apellido)}</Text>
-          </View>
-
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Cambiar foto de perfil"
-            onPress={() => setAviso('Cambiar la foto va a estar disponible pronto')}
-            style={({ pressed }) => [styles.cameraBadge, pressed && styles.pressed]}
-          >
-            <Camera size={sizes.iconSm} color={colors.surface} />
-          </Pressable>
+      <FormScreen contentStyle={styles.content} onScroll={scrollProps.onScroll}>
+        <View style={styles.avatar}>
+          <Text style={styles.avatarText}>{iniciales(user?.nombre, user?.apellido)}</Text>
         </View>
 
         <View style={styles.card}>
@@ -204,7 +175,10 @@ export default function Perfil() {
                 onPress={() => void Linking.openURL(PORTFOLIO_URL)}
                 accessibilityRole="link"
               >
-                Luciano Nicolás López González
+                Luciano Nicolás López González 
+              </Text>
+              <Text style={styles.aboutTexto}>
+                Cualquier error o sugerencia puede ser reportada a través de este email: <Text style={styles.email} onPress={() => void Linking.openURL(`mailto:${EMAIL}`)}>{EMAIL}</Text>
               </Text>
             </Text>
 
@@ -243,22 +217,19 @@ function Dato({
   );
 }
 
-const AVATAR = 80;
+const AVATAR = 64;
 
 const styles = StyleSheet.create({
   content: {
     // FormScreen trae 32 por defecto (las pantallas de auth); estos diseños
     // piden 24, así que se pisa acá.
     paddingHorizontal: spacing.screen,
-    paddingTop: spacing.xl,
-    gap: spacing.screen,
-  },
-  avatarContainer: {
-    alignSelf: 'center',
-    width: AVATAR,
-    height: AVATAR,
+    // El header flota por encima: hay que dejarle el lugar.
+    paddingTop: ALTO_HEADER + spacing.md,
+    gap: spacing['4xl'],
   },
   avatar: {
+    alignSelf: 'center',
     width: AVATAR,
     height: AVATAR,
     borderRadius: AVATAR / 2,
@@ -268,21 +239,8 @@ const styles = StyleSheet.create({
   },
   avatarText: {
     fontFamily: fonts.headingBold,
-    fontSize: fontSizes.title,
+    fontSize: fontSizes.xl,
     color: colors.textSoft,
-  },
-  cameraBadge: {
-    position: 'absolute',
-    right: -2,
-    bottom: -2,
-    width: 28,
-    height: 28,
-    borderRadius: radii.pill,
-    backgroundColor: colors.brand,
-    borderWidth: 2,
-    borderColor: colors.surface,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   card: {
     backgroundColor: colors.surface,
@@ -353,6 +311,11 @@ const styles = StyleSheet.create({
     marginTop: spacing.lg,
   },
   autor: {
+    fontFamily: fonts.bodySemibold,
+    color: colors.brand,
+    textDecorationLine: 'underline',
+  },
+  email: {
     fontFamily: fonts.bodySemibold,
     color: colors.brand,
     textDecorationLine: 'underline',

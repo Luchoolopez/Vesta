@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Animated,
+  Dimensions,
   Keyboard,
   Platform,
   Pressable,
@@ -45,11 +46,49 @@ const USA_DRIVER_NATIVO = Platform.OS !== 'web';
 /** Duración de la animación de apertura/cierre, en ms. */
 const DURACION_CIERRE = 200;
 
+const alto = Dimensions.get('window').height;
+
 export function BottomSheet({ visible, onClose, title, children }: BottomSheetProps) {
   // Controla si el componente está montado (se desmonta DESPUÉS de la animación de cierre).
   const [mounted, setMounted] = useState(false);
   const translateY = useRef(new Animated.Value(400)).current;
   const backdropOpacity = useRef(new Animated.Value(0)).current;
+
+  /**
+   * La hoja está anclada abajo, así que el teclado la tapaba entera. Se la sube
+   * exactamente lo que mide el teclado, y se le recorta el alto máximo para que
+   * no quede más alta que el espacio que queda libre.
+   */
+  const [alturaTeclado, setAlturaTeclado] = useState(0);
+  const desplazamientoTeclado = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    // En iOS los eventos "will" llegan antes de que el teclado aparezca, así que
+    // la hoja se mueve junto con él en vez de saltar después.
+    const eventoMostrar = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
+    const eventoOcultar = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
+
+    const animarA = (destino: number, duracion: number) =>
+      Animated.timing(desplazamientoTeclado, {
+        toValue: destino,
+        duration: duracion,
+        useNativeDriver: USA_DRIVER_NATIVO,
+      }).start();
+
+    const mostrar = Keyboard.addListener(eventoMostrar, (e) => {
+      setAlturaTeclado(e.endCoordinates.height);
+      animarA(-e.endCoordinates.height, e.duration || 250);
+    });
+    const ocultar = Keyboard.addListener(eventoOcultar, (e) => {
+      setAlturaTeclado(0);
+      animarA(0, e?.duration || 200);
+    });
+
+    return () => {
+      mostrar.remove();
+      ocultar.remove();
+    };
+  }, [desplazamientoTeclado]);
 
   // Solo se anima el cierre si la hoja llegó a abrirse alguna vez.
   const seAbrioAlgunaVez = useRef(false);
@@ -123,7 +162,16 @@ export function BottomSheet({ visible, onClose, title, children }: BottomSheetPr
         />
       </Animated.View>
 
-      <Animated.View style={[styles.sheet, { transform: [{ translateY }] }]}>
+      <Animated.View
+        testID="bottom-sheet"
+        style={[
+          styles.sheet,
+          {
+            transform: [{ translateY: Animated.add(translateY, desplazamientoTeclado) }],
+            maxHeight: (alto - alturaTeclado) * 0.85,
+          },
+        ]}
+      >
         <View style={styles.handleContainer}>
           <View style={styles.handle} />
         </View>
@@ -134,7 +182,6 @@ export function BottomSheet({ visible, onClose, title, children }: BottomSheetPr
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="interactive"
-          automaticallyAdjustKeyboardInsets={Platform.OS === 'ios'}
         >
           {title ? <Text style={styles.title}>{title}</Text> : null}
           {children}
@@ -160,8 +207,6 @@ const styles = StyleSheet.create({
     borderTopLeftRadius: radii.illustrationLg,
     borderTopRightRadius: radii.illustrationLg,
     boxShadow: '0px -8px 12px rgba(17, 24, 39, 0.1)',
-    // Limitar la altura máxima para que no tape toda la pantalla.
-    maxHeight: '85%',
   },
   handleContainer: {
     alignItems: 'center',

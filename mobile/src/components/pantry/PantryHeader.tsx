@@ -1,6 +1,6 @@
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Bell } from 'lucide-react-native';
-import { Text } from '@/components/ui';
+import { HeaderFondo, Text } from '@/components/ui';
 import { colors, fonts, fontSizes, radii, sizes, spacing } from '@/theme';
 
 export type PantryHeaderProps = {
@@ -9,6 +9,8 @@ export type PantryHeaderProps = {
   /** Cuántas alertas hay; pinta el punto sobre la campana. */
   alertCount?: number;
   onAlerts?: () => void;
+  /** Si el contenido ya se scrolleó: el header se vuelve translúcido. */
+  scrolled?: boolean;
 };
 
 /**
@@ -17,9 +19,16 @@ export type PantryHeaderProps = {
  * No lleva avatar: al perfil se entra por su pestaña en la barra de abajo, y
  * tener dos accesos a lo mismo solo agrega ruido.
  */
-export function PantryHeader({ householdName, alertCount = 0, onAlerts }: PantryHeaderProps) {
+export function PantryHeader({
+  householdName,
+  alertCount = 0,
+  onAlerts,
+  scrolled = false,
+}: PantryHeaderProps) {
   return (
     <View style={styles.header}>
+      <HeaderFondo scrolled={scrolled} />
+
       <View style={styles.greeting}>
         <Text variant="caption">{householdName ? `Hola, ${householdName}` : 'Hola'}</Text>
         <Text variant="title">Tu despensa</Text>
@@ -49,6 +58,11 @@ export function PantryHeader({ householdName, alertCount = 0, onAlerts }: Pantry
 
 const styles = StyleSheet.create({
   header: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    zIndex: 10,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
