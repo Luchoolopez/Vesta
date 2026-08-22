@@ -67,6 +67,7 @@ services:
       # El celular NO está en la red de docker: se conecta por la IP de la compu.
       # Por eso ambas URLs usan HOST_LAN_IP y no "backend".
       - EXPO_PUBLIC_API_URL=http://${HOST_LAN_IP}:3000/api
+      - EXPO_PUBLIC_CAFECITO_URL=${CAFECITO_URL:-https://cafecito.app/}
       - REACT_NATIVE_PACKAGER_HOSTNAME=${HOST_LAN_IP}
       # OJO: acá NO va CI=true. En Expo desactiva el watch mode y perdés el
       # hot reload (a diferencia de Vite, donde solo evita prompts).

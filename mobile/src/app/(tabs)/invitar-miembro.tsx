@@ -157,6 +157,8 @@ export default function InvitarMiembro() {
 
 const styles = StyleSheet.create({
   content: {
+    // El diseño usa 24; FormScreen trae 32 por defecto.
+    paddingHorizontal: spacing.screen,
     paddingTop: spacing.xl,
     gap: spacing['4xl'],
   },

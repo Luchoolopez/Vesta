@@ -492,6 +492,37 @@ un helper `parseId` en `utils/` y reemplazar los `Number(req.params.id)`.
   `POST /api/household/invitations/accept` existe pero no hay UI que lo llame.
 - [ ] Pantalla `notifications` no tiene endpoint (era post-MVP: vencimientos).
 
+### Rediseño del perfil (21/08, `22:59` actualizado)
+- El perfil pasó de **formulario siempre editable** a **vista de lectura** con
+  pares label/valor y divisores. "Editar perfil" (pill con lápiz) convierte esos
+  mismos campos en inputs y muestra "Guardar Cambios"; "Cancelar" descarta.
+  No inventé una pantalla aparte: el diseño no la trae y el toggle alcanza.
+- **Teléfono ya no está** en el diseño, así que salió de la pantalla. La columna
+  `telefono` sigue en el backend y `PATCH /auth/me` la acepta: no rompe nada y
+  está si algún día vuelve.
+- Card nueva "sobre el proyecto" con el texto del diseño, la autoría y el botón
+  de Cafecito. El link sale de `EXPO_PUBLIC_CAFECITO_URL` (por defecto la home
+  de Cafecito) para no dejar una cuenta hardcodeada.
+- El diseño muestra una foto real en el avatar; seguimos con iniciales porque no
+  hay subida de imágenes (ver el pendiente de `avatarUrl`).
+
+**Ajustes sobre el rediseño (pedidos al probarlo):**
+- El pill de editar se salía de la tarjeta. Dos causas: los hijos de un flex en
+  React Native **no se encogen solos**, y `FormScreen` mete `paddingHorizontal: 32`
+  mientras estos diseños piden 24. Corregido el padding en perfil e invitar-miembro
+  (no en `FormScreen`, que lo comparte con login/register).
+- Aun con eso **"Editar perfil" no entra en una línea en ningún teléfono**: el
+  título mide 174px y el pill 123px, y la tarjeta da 279px a 375px de ancho (306
+  a 402px, el ancho del frame de Figma). Se acortó a **"Editar"** (78px), que
+  entra en los dos. El header además tiene `flexWrap` por si algún día el texto
+  crece (accesibilidad, otro idioma).
+- "Cerrar Sesión" pasó **adentro** de la tarjeta de perfil, separado por un divisor.
+- El nombre del autor linkea a https://luciano-portafolio.vercel.app/ .
+
+### Alacena: se sacó el avatar del encabezado
+Quedó solo la campana de alertas. Al perfil se entra por su pestaña, y tener dos
+accesos a lo mismo era ruido. `PantryHeader` perdió la prop `avatarUrl`.
+
 ### Rediseños de Figma aplicados (sesión del 18/08)
 - ✅ `profile-settings-private` (`22:59`) — perfil editable real.
 - ✅ `invite-member` (`22:9`) — alta de invitación + miembros + pendientes.
