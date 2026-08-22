@@ -10,9 +10,6 @@ import { ApiError } from '@/api/client';
 import { calcularCambiosPerfil, iniciales } from '@/utils/perfil';
 import { colors, fonts, fontSizes, radii, shadows, sizes, spacing } from '@/theme';
 
-/** Contacto para reportar errores. Cambiar acá si se usa otra casilla. */
-const EMAIL = 'luchoolopez2810@gmail.com';
-
 /** Portfolio del autor, linkeado desde la tarjeta del proyecto. */
 const PORTFOLIO_URL = 'https://luciano-portafolio.vercel.app/';
 
@@ -177,8 +174,11 @@ export default function Perfil() {
               >
                 Luciano Nicolás López González 
               </Text>
-              <Text style={styles.aboutTexto}>
-                Cualquier error o sugerencia puede ser reportada a través de este email: <Text style={styles.email} onPress={() => void Linking.openURL(`mailto:${EMAIL}`)}>{EMAIL}</Text>
+              {'\n'}
+              {'\n'}
+              Cualquier error o sugerencia puede ser reportada a través de este email:{' '}
+              <Text onPress={() => void Linking.openURL(`mailto:${EMAIL}`)}>
+                {EMAIL}
               </Text>
             </Text>
 
@@ -311,11 +311,6 @@ const styles = StyleSheet.create({
     marginTop: spacing.lg,
   },
   autor: {
-    fontFamily: fonts.bodySemibold,
-    color: colors.brand,
-    textDecorationLine: 'underline',
-  },
-  email: {
     fontFamily: fonts.bodySemibold,
     color: colors.brand,
     textDecorationLine: 'underline',
