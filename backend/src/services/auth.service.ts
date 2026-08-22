@@ -21,6 +21,7 @@ interface PublicUser {
   telefono: string | null;
   avatarUrl: string | null;
   email: string;
+  politicaAceptadaEn: Date | null;
   householdId: number;
   rolHogar: string;
 }
@@ -33,6 +34,7 @@ function toPublic(user: User): PublicUser {
     telefono: user.telefono ?? null,
     avatarUrl: user.avatarUrl ?? null,
     email: user.email,
+    politicaAceptadaEn: user.politicaAceptadaEn ?? null,
     householdId: user.householdId,
     rolHogar: user.rolHogar,
   };
@@ -65,6 +67,9 @@ export async function register(input: RegisterInput) {
         passwordHash,
         nombre: input.nombre,
         rolHogar: 'owner',
+        // La app no deja registrarse sin aceptarla; se sella acá para tener
+        // constancia del consentimiento del lado del servidor.
+        politicaAceptadaEn: new Date(),
       },
       { transaction: t },
     );

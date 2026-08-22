@@ -77,9 +77,19 @@ export default function Register() {
         <Checkbox
           checked={terms}
           onChange={setTerms}
-          accessibilityLabel="Acepto los Términos de Servicio y Privacidad"
+          accessibilityLabel="Acepto la política de privacidad"
         >
-          <Text style={styles.terms}>Acepto los Términos de Servicio y Privacidad.</Text>
+          <Text style={styles.terms}>
+            Acepto la{' '}
+            <Text
+              style={styles.termsLink}
+              accessibilityRole="link"
+              onPress={() => router.push('/privacidad')}
+            >
+              política de privacidad
+            </Text>
+            .
+          </Text>
         </Checkbox>
 
         {error ? (
@@ -117,6 +127,11 @@ const styles = StyleSheet.create({
     fontFamily: fonts.headingRegular,
     fontSize: fontSizes.badge,
     color: colors.textMuted,
+  },
+  termsLink: {
+    fontFamily: fonts.bodySemibold,
+    color: colors.brand,
+    textDecorationLine: 'underline',
   },
   cta: {
     gap: spacing['3xl'],

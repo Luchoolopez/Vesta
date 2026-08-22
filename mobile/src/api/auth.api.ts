@@ -7,6 +7,8 @@ export interface User {
   telefono: string | null;
   avatarUrl: string | null;
   email: string;
+  /** Cuándo aceptó la política de privacidad (ISO) o null si es una cuenta vieja. */
+  politicaAceptadaEn: string | null;
   householdId: number;
   rolHogar: 'owner' | 'member';
 }

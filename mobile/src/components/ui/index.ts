@@ -32,6 +32,8 @@ export { LocationIcon } from './LocationIcon';
 export type { LocationIconName, LocationIconProps } from './LocationIcon';
 export { ScreenHeader, ALTO_HEADER } from './ScreenHeader';
 export { HeaderFondo } from './HeaderFondo';
+export { Logo } from './Logo';
+export type { LogoProps } from './Logo';
 export type { ScreenHeaderProps } from './ScreenHeader';
 export { Screen } from './Screen';
 export type { ScreenProps } from './Screen';

@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 import { PantryIllustration } from '@/components/PantryIllustration';
-import { Button, Screen, Text } from '@/components/ui';
+import { Button, Logo, Screen, Text } from '@/components/ui';
 import { colors, fonts, fontSizes, spacing } from '@/theme';
 
 /** Pantalla de bienvenida (primer arranque). */
@@ -9,7 +9,7 @@ export default function Onboarding() {
   return (
     <Screen style={styles.screen}>
       <View style={styles.top}>
-        <Text style={styles.wordmark}>vesta</Text>
+        <Logo size={96} />
         <PantryIllustration />
       </View>
 
@@ -43,12 +43,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: spacing['5xl'],
     paddingTop: spacing['5xl'],
-  },
-  wordmark: {
-    fontFamily: fonts.display,
-    fontSize: fontSizes.wordmarkLg,
-    color: colors.text,
-    lineHeight: 108,
   },
   bottom: {
     gap: spacing['4xl'],

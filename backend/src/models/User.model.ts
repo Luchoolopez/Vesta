@@ -21,6 +21,12 @@ export class User extends Model<InferAttributes<User>, InferCreationAttributes<U
   declare apellido: CreationOptional<string | null>;
   declare telefono: CreationOptional<string | null>;
   declare avatarUrl: CreationOptional<string | null>;
+  /**
+   * Cuándo aceptó la política de privacidad. Se guarda la fecha y no un
+   * booleano: si la política cambia, hace falta saber qué versión aceptó cada
+   * persona para poder volver a pedir el consentimiento.
+   */
+  declare politicaAceptadaEn: CreationOptional<Date | null>;
   declare rolHogar: CreationOptional<RolHogar>;
   declare refreshToken: CreationOptional<string | null>;
   declare readonly createdAt: CreationOptional<Date>;
@@ -40,6 +46,7 @@ User.init(
     apellido: { type: DataTypes.STRING(120), allowNull: true },
     telefono: { type: DataTypes.STRING(40), allowNull: true },
     avatarUrl: { type: DataTypes.STRING(500), allowNull: true },
+    politicaAceptadaEn: { type: DataTypes.DATE, allowNull: true },
     rolHogar: {
       type: DataTypes.ENUM('owner', 'member'),
       allowNull: false,

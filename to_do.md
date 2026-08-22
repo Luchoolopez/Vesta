@@ -519,6 +519,21 @@ un helper `parseId` en `utils/` y reemplazar los `Number(req.params.id)`.
 - "Cerrar Sesión" pasó **adentro** de la tarjeta de perfil, separado por un divisor.
 - El nombre del autor linkea a https://luciano-portafolio.vercel.app/ .
 
+### Logo + política de privacidad (21/08)
+- **Logo** (`41:6 logo-vesta`): componente `ui/Logo`, cuadrado brand con "Vesta"
+  en **Abril Fatface** (la fuente del diseño; antes el wordmark usaba Philosopher,
+  que quedó sin uso). El radio y el tamaño del texto se guardan como fracciones
+  del lado, así el logo se ve igual en cualquier tamaño. Se usa en onboarding,
+  login y registro.
+- **Política de privacidad**: pantalla `/privacidad`, linkeada desde el checkbox
+  del registro. Es **ruta pública**: el gate de `_layout` la deja pasar con o sin
+  sesión (si no, no se podría leer antes de tener cuenta).
+- El texto describe lo que la app hace de verdad, incluido lo importante: **las
+  fotos de los recibos se mandan a Google Gemini** y **no se guardan**, y para las
+  recetas se le mandan los nombres de los productos (nunca datos de la cuenta).
+- `User.politicaAceptadaEn` guarda **la fecha** y no un booleano: si la política
+  cambia, hay que saber qué versión aceptó cada persona para volver a pedirla.
+
 ### Headers translúcidos + perfil más compacto (21/08)
 - **Perfil más corto**: la tarjeta arrancaba a 180px del borde. Ahora arranca a
   **144px**. Se bajó el padding vertical del `ScreenHeader` (16→10, afecta a

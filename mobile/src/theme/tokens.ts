@@ -60,7 +60,8 @@ export const colors = {
  */
 export const fonts = {
   /** Wordmark "vesta". */
-  display: 'Philosopher_700Bold',
+  /** Fuente del logo (`logo-vesta` en Figma). */
+  display: 'AbrilFatface_400Regular',
   /** Títulos, formularios y botones. */
   headingRegular: 'Outfit_400Regular',
   headingSemibold: 'Outfit_600SemiBold',

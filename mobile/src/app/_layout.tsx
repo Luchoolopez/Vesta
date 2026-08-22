@@ -13,7 +13,7 @@ import {
   Inter_700Bold,
 } from '@expo-google-fonts/inter';
 import { Outfit_400Regular, Outfit_600SemiBold, Outfit_700Bold } from '@expo-google-fonts/outfit';
-import { Philosopher_700Bold } from '@expo-google-fonts/philosopher';
+import { AbrilFatface_400Regular } from '@expo-google-fonts/abril-fatface';
 import 'react-native-reanimated';
 
 import { ErrorScreen } from '@/components/ErrorScreen';
@@ -33,6 +33,9 @@ export { ErrorScreen as ErrorBoundary };
  */
 void SplashScreen.preventAutoHideAsync();
 
+/** Rutas que se ven con o sin sesión iniciada. */
+const RUTAS_PUBLICAS = ['privacidad'];
+
 /**
  * Manda al usuario al grupo de rutas que corresponde según la sesión.
  *
@@ -48,6 +51,11 @@ function RootNavigator() {
 
   useEffect(() => {
     if (loading) return;
+
+    // La política se puede leer con o sin sesión: es lo que se acepta al
+    // registrarse, así que tiene que estar accesible antes de tener cuenta.
+    if (RUTAS_PUBLICAS.includes(segments[0] as string)) return;
+
     const inAuthGroup = segments[0] === '(auth)';
 
     if (!user && !inAuthGroup) {
@@ -69,6 +77,7 @@ function RootNavigator() {
     <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }}>
       <Stack.Screen name="(auth)" />
       <Stack.Screen name="(tabs)" />
+      <Stack.Screen name="privacidad" />
       <Stack.Screen
         name="modal"
         options={{ presentation: 'modal', title: 'Modal', headerShown: true }}
@@ -88,7 +97,7 @@ export default function RootLayout() {
       }),
   );
 
-  // Fuentes del diseño: Philosopher (wordmark), Outfit (títulos/formularios),
+  // Fuentes del diseño: Abril Fatface (logo), Outfit (títulos/formularios),
   // Inter (texto de interfaz). Ver src/theme/tokens.ts.
   const [fontsLoaded] = useFonts({
     Inter_400Regular,
@@ -98,7 +107,7 @@ export default function RootLayout() {
     Outfit_400Regular,
     Outfit_600SemiBold,
     Outfit_700Bold,
-    Philosopher_700Bold,
+    AbrilFatface_400Regular,
   });
 
   useEffect(() => {
