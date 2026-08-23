@@ -33,9 +33,6 @@ export { ErrorScreen as ErrorBoundary };
  */
 void SplashScreen.preventAutoHideAsync();
 
-/** Rutas que se ven con o sin sesión iniciada. */
-const RUTAS_PUBLICAS = ['privacidad'];
-
 /**
  * Manda al usuario al grupo de rutas que corresponde según la sesión.
  *
@@ -51,10 +48,6 @@ function RootNavigator() {
 
   useEffect(() => {
     if (loading) return;
-
-    // La política se puede leer con o sin sesión: es lo que se acepta al
-    // registrarse, así que tiene que estar accesible antes de tener cuenta.
-    if (RUTAS_PUBLICAS.includes(segments[0] as string)) return;
 
     const inAuthGroup = segments[0] === '(auth)';
 
@@ -77,7 +70,6 @@ function RootNavigator() {
     <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }}>
       <Stack.Screen name="(auth)" />
       <Stack.Screen name="(tabs)" />
-      <Stack.Screen name="privacidad" />
       <Stack.Screen
         name="modal"
         options={{ presentation: 'modal', title: 'Modal', headerShown: true }}

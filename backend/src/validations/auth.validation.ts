@@ -29,3 +29,15 @@ export const updateMeSchema = z.object({
 });
 
 export type UpdateMeInput = z.infer<typeof updateMeSchema>;
+
+export const forgotPasswordSchema = z.object({
+  email: z.string().trim().toLowerCase().email('Email inválido'),
+});
+
+export const resetPasswordSchema = z.object({
+  codigo: z.string().trim().min(4, 'Código inválido').max(12),
+  password: z.string().min(8, 'La contraseña debe tener al menos 8 caracteres').max(100),
+});
+
+export type ForgotPasswordInput = z.infer<typeof forgotPasswordSchema>;
+export type ResetPasswordInput = z.infer<typeof resetPasswordSchema>;

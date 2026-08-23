@@ -12,6 +12,13 @@ export const config = {
     name: process.env.DB_NAME ?? 'vesta',
     user: process.env.DB_USER ?? 'vesta_user',
     password: process.env.DB_PASSWORD ?? 'vesta_password',
+    /**
+     * Cómo se sincroniza el schema al arrancar.
+     * - 'safe' (default): solo crea tablas que falten.
+     * - 'alter': deja que Sequelize modifique el schema. Solo para desarrollo,
+     *   y sabiendo que duplica índices en cada arranque.
+     */
+    sync: process.env.DB_SYNC === 'alter' ? 'alter' : 'safe',
   },
 
   jwt: {
@@ -20,6 +27,16 @@ export const config = {
   },
 
   clientUrl: process.env.CLIENT_URL ?? '*',
+
+  mail: {
+    apiKey: process.env.RESEND_API_KEY ?? '',
+    /**
+     * Remitente. Sin dominio verificado en Resend hay que usar su casilla
+     * compartida, que solo puede escribirle a la dueña de la cuenta. Cuando
+     * haya dominio propio, se cambia por `Vesta <hola@tudominio.com>`.
+     */
+    from: process.env.MAIL_FROM?.trim() || 'Vesta <onboarding@resend.dev>',
+  },
 
   /**
    * Zona horaria con la que se calculan las fechas de vencimiento. Los

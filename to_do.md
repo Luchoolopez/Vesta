@@ -519,6 +519,44 @@ un helper `parseId` en `utils/` y reemplazar los `Number(req.params.id)`.
 - "Cerrar Sesión" pasó **adentro** de la tarjeta de perfil, separado por un divisor.
 - El nombre del autor linkea a https://luciano-portafolio.vercel.app/ .
 
+### Recuperación de contraseña con Resend (23/08)
+- `POST /auth/forgot-password` y `POST /auth/reset-password`, con limiter propio
+  de 5 por hora: cada pedido manda un mail, y sin tope se puede quemar la cuota
+  o usar la app para llenarle la casilla a alguien.
+- Se manda un **código de 6 caracteres**, no un link. Un link tendría que abrir
+  la app (`vesta://`) y varios clientes de mail bloquean los esquemas propios;
+  para un link web haría falta un dominio que todavía no hay.
+- **Seguridad:** el código se guarda hasheado (SHA-256), vence en 30 minutos, es
+  de un solo uso, pedir uno nuevo invalida el anterior, y al cambiar la
+  contraseña se borra el refresh token (si alguien estaba adentro con la vieja,
+  queda afuera). La respuesta es idéntica exista o no la cuenta, para que nadie
+  pueda averiguar qué direcciones están registradas. 10 tests.
+- **Límite del plan gratuito de Resend:** sin dominio verificado, la API solo
+  acepta enviar a `luchoolopez2810@gmail.com`. A cualquier otra dirección
+  responde 403. Verificado en vivo. Cuando eso pasa **en desarrollo**, el mail se
+  vuelca a la consola para poder seguir probando; en producción no, porque sería
+  filtrar códigos a los logs.
+- Pantallas: `recuperar` (`26:391` de Figma) y `nueva-contrasena` (sin diseño,
+  hecha con el mismo lenguaje visual). Login linkea a la primera.
+
+### Schema en SQL + política publicada (23/08)
+- **`db/init-01.sql` pasa a ser la fuente de verdad del schema**, con las 11
+  tablas escritas a mano. Era un placeholder de la fase 0.
+- **Por qué:** `sync({ alter: true })` recreaba los índices en cada arranque sin
+  borrar los viejos. La base de dev tenía **34 índices en `users`** y 21 en
+  `household_invitations` (19 UNIQUE duplicados sobre `codigo`). MySQL admite 64
+  por tabla: en producción se rompía solo. Con el SQL nuevo son 3 y 4.
+- `sync({ alter })` quedó **desactivado por defecto**. `DB_SYNC=alter` lo
+  reactiva puntualmente en desarrollo; en producción nunca.
+- Verificado: la base se crea de cero desde el SQL, los modelos escriben y leen
+  contra ese schema, y `sync()` en modo seguro no agrega índices.
+- Incluye `password_reset_tokens` (guarda el **hash** del token, no el token) para
+  el cambio de contraseña que viene.
+- **La política ahora vive en https://vesta-privacidad.vercel.app/** (`index.html`
+  en la raíz del repo). Se sacó la pantalla `/privacidad` de la app: había dos
+  documentos que mantener sincronizados a mano. El registro y el perfil abren esa
+  URL, que es la misma que se le declara a Google Play.
+
 ### Logo + política de privacidad (21/08)
 - **Logo** (`41:6 logo-vesta`): componente `ui/Logo`, cuadrado brand con "Vesta"
   en **Abril Fatface** (la fuente del diseño; antes el wordmark usaba Philosopher,

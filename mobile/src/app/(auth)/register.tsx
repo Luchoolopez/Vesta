@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Linking, Pressable, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 import { AuthHeader } from '@/components/AuthHeader';
 import { FormScreen } from '@/components/FormScreen';
@@ -7,6 +7,13 @@ import { Button, Checkbox, Input, Text } from '@/components/ui';
 import { useAuth } from '@/context/AuthContext';
 import { ApiError } from '@/api/client';
 import { colors, fonts, fontSizes, spacing } from '@/theme';
+
+/**
+ * Política de privacidad publicada. Se abre en el navegador en vez de
+ * duplicar el texto adentro de la app: así hay una sola versión que mantener,
+ * y es la misma URL que se le declara a Google Play.
+ */
+const PRIVACIDAD_URL = 'https://vesta-privacidad.vercel.app/';
 
 /** El backend exige mínimo 8 caracteres (auth.validation.ts). */
 const MIN_PASSWORD = 8;
@@ -84,7 +91,7 @@ export default function Register() {
             <Text
               style={styles.termsLink}
               accessibilityRole="link"
-              onPress={() => router.push('/privacidad')}
+              onPress={() => void Linking.openURL(PRIVACIDAD_URL)}
             >
               política de privacidad
             </Text>

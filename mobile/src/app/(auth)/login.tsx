@@ -55,6 +55,14 @@ export default function Login() {
           textContentType="password"
         />
 
+        <Pressable
+          accessibilityRole="link"
+          onPress={() => router.push('/(auth)/recuperar')}
+          style={styles.olvide}
+        >
+          <Text style={styles.link}>¿Olvidaste tu contraseña?</Text>
+        </Pressable>
+
         {error ? (
           <Text variant="caption" color={colors.accent}>
             {error}
@@ -85,6 +93,10 @@ const styles = StyleSheet.create({
   cta: {
     gap: spacing['3xl'],
     paddingTop: spacing.xl,
+  },
+  olvide: {
+    alignSelf: 'flex-end',
+    paddingVertical: 4,
   },
   linkRow: {
     flexDirection: 'row',

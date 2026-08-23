@@ -27,3 +27,22 @@ export const aiSuggestLimiter = rateLimit({
     });
   },
 });
+
+/**
+ * Limiter de recuperación de contraseña, keyed por IP.
+ *
+ * Cada pedido manda un mail: sin tope, alguien puede quemar la cuota de Resend
+ * o usar la app para llenarle la casilla a otro. 5 por hora alcanza de sobra
+ * para alguien que de verdad se olvidó la contraseña.
+ */
+export const passwordResetLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  limit: 5,
+  standardHeaders: true,
+  legacyHeaders: false,
+  handler: (_req, res) => {
+    res.status(429).json({
+      error: 'Demasiados intentos. Esperá una hora y volvé a probar.',
+    });
+  },
+});

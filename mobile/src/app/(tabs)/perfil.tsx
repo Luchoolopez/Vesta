@@ -16,6 +16,9 @@ const PORTFOLIO_URL = 'https://luciano-portafolio.vercel.app/';
 /** Link de Cafecito. Sale de env para no dejar la cuenta hardcodeada. */
 const CAFECITO_URL = process.env.EXPO_PUBLIC_CAFECITO_URL ?? 'https://cafecito.app/';
 
+/** Política publicada. Es la misma URL que se declara en Google Play. */
+const PRIVACIDAD_URL = 'https://vesta-privacidad.vercel.app/';
+
 export default function Perfil() {
   const { user, signOut, updateProfile } = useAuth();
   const { scrolled, scrollProps } = useHeaderScroll();
@@ -191,6 +194,16 @@ export default function Perfil() {
               <Coffee size={sizes.iconMd} color={colors.brand} />
               <Text style={styles.cafecitoTexto}>Apoyá el proyecto en Cafecito ☕</Text>
             </Pressable>
+
+            {/* Tiene que poder encontrarse también después de registrarse: es
+                lo que revisan las tiendas y donde se explica cómo borrar la cuenta. */}
+            <Pressable
+              accessibilityRole="link"
+              onPress={() => void Linking.openURL(PRIVACIDAD_URL)}
+              style={({ pressed }) => [styles.politica, pressed && styles.pressed]}
+            >
+              <Text style={styles.politicaTexto}>Política de privacidad</Text>
+            </Pressable>
           </View>
         </View>
       </FormScreen>
@@ -357,6 +370,16 @@ const styles = StyleSheet.create({
     fontFamily: fonts.bodySemibold,
     fontSize: fontSizes.sm,
     color: colors.brand,
+  },
+  politica: {
+    alignItems: 'center',
+    paddingVertical: spacing.md,
+  },
+  politicaTexto: {
+    fontFamily: fonts.bodyRegular,
+    fontSize: fontSizes.chip,
+    color: colors.textSoft,
+    textDecorationLine: 'underline',
   },
   pressed: {
     opacity: 0.6,

@@ -7,13 +7,29 @@ import {
   loginSchema,
   refreshSchema,
   updateMeSchema,
+  forgotPasswordSchema,
+  resetPasswordSchema,
 } from '../validations/auth.validation.js';
+import { passwordResetLimiter } from '../config/rateLimit.js';
 
 const router = Router();
 
 router.post('/register', validate(registerSchema), authController.register);
 router.post('/login', validate(loginSchema), authController.login);
 router.post('/refresh', validate(refreshSchema), authController.refresh);
+router.post(
+  '/forgot-password',
+  passwordResetLimiter,
+  validate(forgotPasswordSchema),
+  authController.forgotPassword,
+);
+router.post(
+  '/reset-password',
+  passwordResetLimiter,
+  validate(resetPasswordSchema),
+  authController.resetPassword,
+);
+
 router.get('/me', authenticate, authController.me);
 router.patch('/me', authenticate, validate(updateMeSchema), authController.updateMe);
 

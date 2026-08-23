@@ -23,3 +23,14 @@ export const me = asyncHandler(async (req, res) => {
 export const updateMe = asyncHandler(async (req, res) => {
   res.json(await authService.updateMe(req.auth!.userId, req.body));
 });
+
+export const forgotPassword = asyncHandler(async (req, res) => {
+  await authService.requestPasswordReset(req.body.email);
+  // Siempre 200: la respuesta no debe delatar si el email tiene cuenta.
+  res.json({ mensaje: 'Si esa dirección tiene cuenta, te llega un código en unos minutos.' });
+});
+
+export const resetPassword = asyncHandler(async (req, res) => {
+  await authService.resetPassword(req.body);
+  res.json({ mensaje: 'Contraseña actualizada' });
+});

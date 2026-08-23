@@ -43,6 +43,27 @@ export function updateMe(input: UpdateMeInput) {
   return api<User>('/auth/me', { method: 'PATCH', body: input });
 }
 
+/**
+ * Pide el código de recuperación. Responde igual exista o no la cuenta, así
+ * que la pantalla no puede (ni debe) distinguir los dos casos.
+ */
+export function forgotPassword(email: string) {
+  return api<{ mensaje: string }>('/auth/forgot-password', {
+    method: 'POST',
+    body: { email },
+    auth: false,
+  });
+}
+
+/** Cambia la contraseña con el código que llegó por mail. */
+export function resetPassword(codigo: string, password: string) {
+  return api<{ mensaje: string }>('/auth/reset-password', {
+    method: 'POST',
+    body: { codigo, password },
+    auth: false,
+  });
+}
+
 /** Usuario autenticado; sirve para restaurar la sesión al abrir la app. */
 export function me() {
   return api<User>('/auth/me');

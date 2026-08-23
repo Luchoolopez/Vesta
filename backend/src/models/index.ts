@@ -1,8 +1,9 @@
 import { DataTypes } from 'sequelize';
-import { isDev } from '../config/config.js';
+import { config } from '../config/config.js';
 import { sequelize } from '../config/database.js';
 import { Household } from './Household.model.js';
 import { HouseholdInvitation } from './HouseholdInvitation.model.js';
+import { PasswordResetToken } from './PasswordResetToken.model.js';
 import { User } from './User.model.js';
 import { Location } from './Location.model.js';
 import { Product } from './Product.model.js';
@@ -77,6 +78,13 @@ Household.hasMany(HouseholdInvitation, {
 });
 HouseholdInvitation.belongsTo(Household, { foreignKey: 'householdId', as: 'household' });
 
+User.hasMany(PasswordResetToken, {
+  foreignKey: 'userId',
+  as: 'resetTokens',
+  onDelete: 'CASCADE',
+});
+PasswordResetToken.belongsTo(User, { foreignKey: 'userId', as: 'user' });
+
 Household.hasMany(Recipe, { foreignKey: 'householdId', as: 'recipes', onDelete: 'CASCADE' });
 Recipe.belongsTo(Household, { foreignKey: 'householdId', as: 'household' });
 
@@ -130,9 +138,29 @@ async function backfillShoppingLists(): Promise<void> {
   console.log(`✅ Ítems de compra migrados a listas (${huerfanos.length} hogares)`);
 }
 
+/**
+ * Alinea los modelos con la base.
+ *
+ * **La fuente de verdad del schema es `db/init-01.sql`**, no esto.
+ * `sync({ alter })` quedó desactivado por defecto porque recreaba los índices
+ * en cada arranque sin borrar los viejos: `users` había juntado 34 índices y
+ * `household_invitations` 21 (19 UNIQUE duplicados sobre `codigo`). MySQL
+ * admite 64 por tabla, así que era cuestión de tiempo para que reventara.
+ *
+ * Con `DB_SYNC=alter` se puede reactivar puntualmente en desarrollo, pero
+ * después conviene reflejar el cambio en el SQL y recrear la base limpia.
+ */
 export async function syncModels(): Promise<void> {
   await backfillShoppingLists();
-  await sequelize.sync({ alter: isDev });
+
+  if (config.db.sync === 'alter') {
+    console.warn('⚠️  DB_SYNC=alter: Sequelize va a modificar el schema. No usar en producción.');
+    await sequelize.sync({ alter: true });
+  } else {
+    // Solo crea lo que falte; nunca toca ni recrea lo que ya existe.
+    await sequelize.sync();
+  }
+
   console.log('✅ Modelos sincronizados');
 }
 
@@ -140,6 +168,7 @@ export {
   sequelize,
   Household,
   HouseholdInvitation,
+  PasswordResetToken,
   User,
   Location,
   Product,
