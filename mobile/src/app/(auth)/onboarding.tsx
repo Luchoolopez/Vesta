@@ -3,13 +3,14 @@ import { StyleSheet, View } from 'react-native';
 import { PantryIllustration } from '@/components/PantryIllustration';
 import { Button, Logo, Screen, Text } from '@/components/ui';
 import { colors, fonts, fontSizes, spacing } from '@/theme';
+import { AuthHeader } from '@/components/AuthHeader';
 
 /** Pantalla de bienvenida (primer arranque). */
 export default function Onboarding() {
   return (
     <Screen style={styles.screen}>
       <View style={styles.top}>
-        <Logo size={96} />
+        <AuthHeader subtitle="Una nueva forma digital de organizacion" />
         <PantryIllustration />
       </View>
 
@@ -18,7 +19,7 @@ export default function Onboarding() {
           <Text style={styles.title}>Tu despensa, inteligente</Text>
           <Text style={styles.body}>
             Organiza tu stock, prevé faltantes de forma automática y descubre recetas sugeridas con
-            lo que ya tienes.
+            lo que ya tenes.
           </Text>
         </View>
 

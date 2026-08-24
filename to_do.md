@@ -715,6 +715,52 @@ accesos a lo mismo era ruido. `PantryHeader` perdió la prop `avatarUrl`.
 
 ---
 
+## Publicación en Play Store — config de build ✅ (base)
+
+**La IP de la LAN es un problema solo de desarrollo y desaparece al publicar.**
+`EXPO_PUBLIC_API_URL` **no se lee en runtime**: Metro la reemplaza por su valor
+literal al compilar, así que el `.aab` que sube a la tienda lleva la URL
+hardcodeada en el bundle. En el celular del usuario no hay ningún `.env` que
+ajustar. Hoy hay que cambiar la IP porque (a) Metro sirve el JS desde la compu y
+(b) el backend corre en la compu; en producción no pasa ninguna de las dos.
+
+- [x] **`mobile/eas.json`** con tres perfiles:
+  - `development` — sin `env`: el día a día sigue siendo docker-compose + Expo Go,
+    que ya inyecta `EXPO_PUBLIC_API_URL` desde `HOST_LAN_IP`.
+  - `preview` — APK de distribución interna, para probar contra staging.
+  - `production` — `app-bundle` (lo que pide Play Store) + `autoIncrement` del
+    `versionCode` con `appVersionSource: "remote"`.
+- [x] **`android.package` e `ios.bundleIdentifier`**: `com.luchoolopez.vesta`.
+      ⚠️ **No se puede cambiar después de publicar.** Si querés otro, es ahora.
+- [x] **`client.ts` ya no cae a `localhost` en silencio.** `resolveBaseUrl()`
+      revienta al arrancar si, fuera de `__DEV__`, la variable falta, quedó con el
+      placeholder de `eas.json`, o no es `https://`.
+
+**Por qué revienta en vez de degradar:** un build de producción mal configurado no
+se arregla sin volver a publicar, y el síntoma sería "todas las requests fallan"
+en el teléfono de cada usuario — carísimo de diagnosticar. Falla al arrancar,
+mientras lo probás vos.
+
+**Por qué el chequeo de `https://`:** Android bloquea el tráfico sin cifrar desde
+API 28. Con `http://` las requests fallan con un error de red genérico que parece
+un bug de la app.
+
+**Pendiente antes de poder publicar de verdad:**
+- [ ] **Deployar el backend** con dominio y certificado (Railway / Render / Fly.io
+      / VPS). Es el trabajo real; la config de arriba solo apunta a él.
+- [ ] Reemplazar `https://CAMBIAR-POR-TU-DOMINIO/api` en los perfiles `preview` y
+      `production` de `eas.json`.
+- [ ] **Sistema de migraciones.** `sync({ alter: isDev })` no migra en producción:
+      solo hace `CREATE TABLE IF NOT EXISTS`. Hace falta `umzug` o
+      `sequelize-cli` (la tabla `_migrations` de `db/init-01.sql` parece pensada
+      para eso pero está sin usar). El backfill de `list_id` está hecho a mano
+      dentro de `syncModels()`.
+- [ ] `CLIENT_URL=*` en CORS → restringir al dominio real.
+- [ ] Cambiar `JWT_SECRET` y `JWT_REFRESH_SECRET` de los valores de ejemplo.
+- [ ] Cuenta de Google Play Developer (pago único de USD 25).
+
+---
+
 ## Post-MVP (backlog priorizado)
 
 1. **⭐ Escaneo de código de barras + Open Food Facts** — *killer feature*.

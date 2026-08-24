@@ -9,9 +9,11 @@
     "userInterfaceStyle": "automatic",
     "newArchEnabled": true,
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "bundleIdentifier": "com.luchoolopez.vesta"
     },
     "android": {
+      "package": "com.luchoolopez.vesta",
       "adaptiveIcon": {
         "backgroundColor": "#556e5d",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
