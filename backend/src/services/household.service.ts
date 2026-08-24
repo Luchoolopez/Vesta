@@ -233,7 +233,13 @@ export async function acceptInvitation(userId: number, codigo: string) {
     if (filas === 0) throw AppError.badRequest('El código no es válido');
 
     await user.update(
-      { householdId: invitacion.householdId, rolHogar: 'member' },
+      {
+        householdId: invitacion.householdId,
+        rolHogar: 'member',
+        // Se recuerda de dónde vino para poder devolverle SU despensa si algún
+        // día sale del hogar familiar.
+        householdOrigenId: user.householdId,
+      },
       { transaction: t },
     );
 
@@ -266,18 +272,10 @@ export async function removeMember(householdId: number, actorId: number, memberI
   if (!miembro) throw AppError.notFound('Esa persona no está en el hogar');
 
   await sequelize.transaction(async (t) => {
-    const nuevoHogar = await Household.create(
-      { nombre: `Casa de ${miembro.nombre}` },
-      { transaction: t },
-    );
-
-    await Location.bulkCreate(
-      UBICACIONES_POR_DEFECTO.map((u, i) => ({ householdId: nuevoHogar.id, ...u, orden: i })),
-      { transaction: t },
-    );
+    const destino = await hogarDeVuelta(miembro, t);
 
     await miembro.update(
-      { householdId: nuevoHogar.id, rolHogar: 'owner' },
+      { householdId: destino, rolHogar: 'owner', householdOrigenId: null },
       { transaction: t },
     );
 
@@ -292,6 +290,63 @@ export async function removeMember(householdId: number, actorId: number, memberI
   });
 
   return getWithMembers(householdId);
+}
+
+/**
+ * A qué hogar vuelve alguien que sale del hogar familiar.
+ *
+ * Vuelve al suyo, el que tenía antes de aceptar la invitación, con la despensa
+ * tal como la había dejado. Recién si ese hogar ya no existe se le crea uno
+ * nuevo: `household_id` es NOT NULL y tiene que poder seguir usando la app.
+ */
+async function hogarDeVuelta(miembro: User, t: Transaction): Promise<number> {
+  if (miembro.householdOrigenId) {
+    const original = await Household.findByPk(miembro.householdOrigenId, { transaction: t });
+    if (original) return original.id;
+  }
+
+  const nuevo = await Household.create(
+    { nombre: `Casa de ${miembro.nombre}` },
+    { transaction: t },
+  );
+  await Location.bulkCreate(
+    UBICACIONES_POR_DEFECTO.map((u, i) => ({ householdId: nuevo.id, ...u, orden: i })),
+    { transaction: t },
+  );
+
+  return nuevo.id;
+}
+
+/**
+ * Salir del hogar por decisión propia. Devuelve a la persona a su hogar de
+ * origen, igual que si la sacaran.
+ *
+ * Quien administra no puede irse mientras quede gente: el hogar quedaría sin
+ * nadie que pueda invitar ni sacar miembros. Primero tiene que vaciarlo.
+ */
+export async function leaveHousehold(userId: number) {
+  const user = await User.findByPk(userId);
+  if (!user) throw AppError.unauthorized('Usuario no encontrado');
+
+  const cuantos = await User.count({ where: { householdId: user.householdId } });
+  if (cuantos <= 1) {
+    throw AppError.badRequest('Ya estás en tu propio hogar');
+  }
+  if (user.rolHogar === 'owner') {
+    throw AppError.badRequest(
+      'Administrás este hogar: sacá al resto de los miembros antes de salir',
+    );
+  }
+
+  await sequelize.transaction(async (t) => {
+    const destino = await hogarDeVuelta(user, t);
+    await user.update(
+      { householdId: destino, rolHogar: 'owner', householdOrigenId: null },
+      { transaction: t },
+    );
+  });
+
+  return getWithMembers(user.householdId);
 }
 
 /** Invitaciones vigentes dirigidas al email de esta persona. */

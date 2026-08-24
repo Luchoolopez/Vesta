@@ -1,4 +1,5 @@
 import { beforeEach, afterAll, describe, it, expect } from 'vitest';
+import { fechaEn } from '../../utils/fecha.handle.js';
 import { sequelize, Household, Location, Product, PantryItem } from '../../models/index.js';
 import * as suggestions from '../suggestion.service.js';
 import * as shopping from '../shopping.service.js';
@@ -8,12 +9,8 @@ let householdId: number;
 let productId: number;
 let locationId: number;
 
-/** `YYYY-MM-DD` de hoy más `dias`, como guarda las fechas el DATEONLY. */
-function fechaEn(dias: number): string {
-  const d = new Date();
-  d.setDate(d.getDate() + dias);
-  return d.toISOString().slice(0, 10);
-}
+// `fechaEn` sale de utils/fecha.handle: cuenta en la zona del hogar, igual que
+// el servicio. Con un helper propio en UTC, el test se corría un día.
 
 beforeEach(async () => {
   await sequelize.sync({ force: true });

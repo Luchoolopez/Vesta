@@ -4,6 +4,7 @@ import { sequelize } from '../config/database.js';
 import { Household } from './Household.model.js';
 import { HouseholdInvitation } from './HouseholdInvitation.model.js';
 import { PasswordResetToken } from './PasswordResetToken.model.js';
+import { ActivityLog } from './ActivityLog.model.js';
 import { User } from './User.model.js';
 import { Location } from './Location.model.js';
 import { Product } from './Product.model.js';
@@ -84,6 +85,12 @@ User.hasMany(PasswordResetToken, {
   onDelete: 'CASCADE',
 });
 PasswordResetToken.belongsTo(User, { foreignKey: 'userId', as: 'user' });
+
+Household.hasMany(ActivityLog, { foreignKey: 'householdId', as: 'activity', onDelete: 'CASCADE' });
+ActivityLog.belongsTo(Household, { foreignKey: 'householdId', as: 'household' });
+// Si la persona se va, el movimiento queda: por eso SET NULL y no CASCADE.
+User.hasMany(ActivityLog, { foreignKey: 'userId', as: 'activity', onDelete: 'SET NULL' });
+ActivityLog.belongsTo(User, { foreignKey: 'userId', as: 'user' });
 
 Household.hasMany(Recipe, { foreignKey: 'householdId', as: 'recipes', onDelete: 'CASCADE' });
 Recipe.belongsTo(Household, { foreignKey: 'householdId', as: 'household' });
@@ -169,6 +176,7 @@ export {
   Household,
   HouseholdInvitation,
   PasswordResetToken,
+  ActivityLog,
   User,
   Location,
   Product,

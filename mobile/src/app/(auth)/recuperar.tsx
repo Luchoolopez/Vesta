@@ -48,7 +48,7 @@ export default function Recuperar() {
       </View>
 
       <View style={styles.brand}>
-        <Logo size={84} />
+        <Logo variant="wordmark" size={52} />
         <Text style={styles.titulo}>Recuperar contraseña</Text>
         <Text style={styles.bajada}>
           Ingresá tu correo electrónico y te enviaremos instrucciones para restablecer tu

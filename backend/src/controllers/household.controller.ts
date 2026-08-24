@@ -52,3 +52,7 @@ export const removeMember = asyncHandler(async (req, res) => {
   );
   res.json(hogar);
 });
+
+export const leaveHousehold = asyncHandler(async (req, res) => {
+  res.json(await householdService.leaveHousehold(req.auth!.userId));
+});

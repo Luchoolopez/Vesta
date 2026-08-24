@@ -6,7 +6,7 @@ import { spacing } from '@/theme';
 export function AuthHeader({ subtitle }: { subtitle: string }) {
   return (
     <View style={styles.header}>
-      <Logo size={84} />
+      <Logo variant="wordmark" size={52} />
       <Text variant="subtitle">{subtitle}</Text>
     </View>
   );

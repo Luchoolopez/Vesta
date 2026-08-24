@@ -3,8 +3,14 @@ import { colors, fonts } from '@/theme';
 import { Text } from './Text';
 
 export type LogoProps = {
-  /** Lado del cuadrado. El texto y el radio escalan con esto. */
+  /** Lado del cuadrado (o alto del texto en la variante `wordmark`). */
   size?: number;
+  /**
+   * `icon` es el cuadrado verde del ícono de la app.
+   * `wordmark` es solo la palabra, para las pantallas donde el cuadrado compite
+   * con el resto del contenido (login y registro).
+   */
+  variant?: 'icon' | 'wordmark';
   style?: StyleProp<ViewStyle>;
 };
 
@@ -16,7 +22,19 @@ export type LogoProps = {
  * fracciones para que el logo se vea igual en cualquier tamaño en vez de tener
  * un radio fijo que se deforma al achicarlo.
  */
-export function Logo({ size = 96, style }: LogoProps) {
+export function Logo({ size = 96, variant = 'icon', style }: LogoProps) {
+  if (variant === 'wordmark') {
+    return (
+      <Text
+        accessibilityRole="image"
+        accessibilityLabel="Vesta"
+        style={[styles.wordmark, { fontSize: size }, style as never]}
+      >
+        Vesta
+      </Text>
+    );
+  }
+
   return (
     <View
       accessibilityRole="image"
@@ -41,6 +59,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     overflow: 'hidden',
+  },
+  wordmark: {
+    fontFamily: fonts.display,
+    color: colors.text,
+    includeFontPadding: false,
+    textAlign: 'center',
   },
   texto: {
     fontFamily: fonts.display,

@@ -1,5 +1,6 @@
 import { asyncHandler } from '../utils/asyncHandler.js';
 import * as service from '../services/pantry.service.js';
+import * as actividad from '../services/activity.service.js';
 import { listPantryQuerySchema } from '../validations/pantry.validation.js';
 
 export const list = asyncHandler(async (req, res) => {
@@ -16,7 +17,25 @@ export const add = asyncHandler(async (req, res) => {
 });
 
 export const update = asyncHandler(async (req, res) => {
-  res.json(await service.update(req.auth!.householdId, Number(req.params.id), req.body));
+  const antes = await service.getById(req.auth!.householdId, Number(req.params.id));
+  const cantidadPrevia = antes.cantidad;
+
+  const item = await service.update(req.auth!.householdId, Number(req.params.id), req.body);
+
+  // Solo se anota si de verdad cambió el stock: editar el vencimiento no es
+  // un movimiento de despensa.
+  const delta = item.cantidad - cantidadPrevia;
+  if (delta !== 0) {
+    await actividad.registrar({
+      householdId: req.auth!.householdId,
+      userId: req.auth!.userId,
+      accion: delta > 0 ? 'stock_repuesto' : 'stock_consumido',
+      objeto: antes.product?.nombre ?? 'Producto',
+      cantidad: Math.abs(delta),
+    });
+  }
+
+  res.json(item);
 });
 
 export const adjust = asyncHandler(async (req, res) => {

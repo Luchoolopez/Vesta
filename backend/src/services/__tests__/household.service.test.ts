@@ -98,23 +98,50 @@ describe('household.acceptInvitation', () => {
 });
 
 describe('household.removeMember', () => {
-  it('saca a la persona y le deja un hogar propio con sus ubicaciones', async () => {
+  it('la devuelve a SU hogar, con la despensa que tenía antes de entrar', async () => {
+    const { Product } = await import('../../models/index.js');
+
+    // Juan tenía su propia despensa antes de sumarse a la familia.
+    const suyo = await Product.create({
+      householdId: invitado.householdId,
+      nombre: 'Café de Juan',
+      unidad: 'paquete',
+    });
+
     const inv = await household.invite(anfitrion.householdId, anfitrion.id, {
       email: 'juan@vesta.dev',
     });
     await household.acceptInvitation(invitado.id, inv.codigo);
 
+    // Adentro de la familia no ve lo suyo, ve lo de la familia.
+    expect((await User.findByPk(invitado.id))?.householdId).toBe(anfitrion.householdId);
+
+    await household.removeMember(anfitrion.householdId, anfitrion.id, invitado.id);
+
+    // Al salir vuelve a su hogar original, con su café intacto.
+    const user = await User.findByPk(invitado.id);
+    expect(user?.householdId).toBe(invitado.householdId);
+    expect(user?.rolHogar).toBe('owner');
+    expect(await Product.count({ where: { householdId: user!.householdId } })).toBe(1);
+    expect((await Product.findByPk(suyo.id))?.nombre).toBe('Café de Juan');
+  });
+
+  it('si su hogar original ya no existe, le crea uno nuevo con ubicaciones', async () => {
+    const inv = await household.invite(anfitrion.householdId, anfitrion.id, {
+      email: 'juan@vesta.dev',
+    });
+    await household.acceptInvitation(invitado.id, inv.codigo);
+
+    const { Household, Location } = await import('../../models/index.js');
+    await Household.destroy({ where: { id: invitado.householdId } });
+
     const hogar = await household.removeMember(anfitrion.householdId, anfitrion.id, invitado.id);
 
     expect(hogar.members).toHaveLength(1);
 
-    // No queda sin hogar: `household_id` es NOT NULL y además tiene que poder
-    // seguir usando la app.
     const user = await User.findByPk(invitado.id);
     expect(user?.householdId).not.toBe(anfitrion.householdId);
     expect(user?.rolHogar).toBe('owner');
-
-    const { Location } = await import('../../models/index.js');
     expect(await Location.count({ where: { householdId: user!.householdId } })).toBe(6);
   });
 
@@ -174,5 +201,33 @@ describe('household.previewInvitation y rejectInvitation', () => {
 
     const [pendiente] = await household.listInvitations(anfitrion.householdId);
     expect(pendiente.nombre).toBe('Tío Juan');
+  });
+});
+
+describe('household.leaveHousehold', () => {
+  it('salir devuelve a la persona a su hogar original', async () => {
+    const inv = await household.invite(anfitrion.householdId, anfitrion.id, {
+      email: 'juan@vesta.dev',
+    });
+    await household.acceptInvitation(invitado.id, inv.codigo);
+
+    await household.leaveHousehold(invitado.id);
+
+    const user = await User.findByPk(invitado.id);
+    expect(user?.householdId).toBe(invitado.householdId);
+    expect(user?.rolHogar).toBe('owner');
+  });
+
+  it('quien administra no puede irse dejando gente adentro', async () => {
+    const inv = await household.invite(anfitrion.householdId, anfitrion.id, {
+      email: 'juan@vesta.dev',
+    });
+    await household.acceptInvitation(invitado.id, inv.codigo);
+
+    await expect(household.leaveHousehold(anfitrion.id)).rejects.toThrow(/Administrás/);
+  });
+
+  it('no se puede salir de un hogar donde se está sola', async () => {
+    await expect(household.leaveHousehold(anfitrion.id)).rejects.toThrow(/tu propio hogar/);
   });
 });

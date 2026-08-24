@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Linking, Pressable, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
-import { Coffee, Mail, Pencil, Users } from 'lucide-react-native';
+import { Coffee, History, Mail, Pencil, Users } from 'lucide-react-native';
 import { FormScreen } from '@/components/FormScreen';
 import { ALTO_HEADER, Button, Input, Screen, ScreenHeader, Text } from '@/components/ui';
 import { useHeaderScroll } from '@/hooks/useHeaderScroll';
@@ -16,7 +16,7 @@ import { colors, fonts, fontSizes, radii, shadows, sizes, spacing } from '@/them
 const PORTFOLIO_URL = 'https://luciano-portafolio.vercel.app/';
 
 /** Link de Cafecito. Sale de env para no dejar la cuenta hardcodeada. */
-const CAFECITO_URL = process.env.EXPO_PUBLIC_CAFECITO_URL ?? 'https://cafecito.app/';
+const CAFECITO_URL = process.env.EXPO_PUBLIC_CAFECITO_URL ?? 'https://cafecito.app/vesta_app';
 
 /** Política publicada. Es la misma URL que se declara en Google Play. */
 const PRIVACIDAD_URL = 'https://vesta-privacidad.vercel.app/';
@@ -200,6 +200,20 @@ export default function Perfil() {
               {household.data?.members.length ?? 0}{' '}
               {household.data?.members.length === 1 ? 'miembro' : 'miembros'}
             </Text>
+          </View>
+        </Pressable>
+
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => router.push('/historial')}
+          style={({ pressed }) => [styles.hogar, pressed && styles.pressed]}
+        >
+          <View style={styles.hogarIcono}>
+            <History size={sizes.iconMd} color={colors.brand} />
+          </View>
+          <View style={styles.invitacionTexto}>
+            <Text style={styles.invitacionTitulo}>Historial de movimientos</Text>
+            <Text variant="caption">Quién agregó, consumió o compró cada cosa</Text>
           </View>
         </Pressable>
 

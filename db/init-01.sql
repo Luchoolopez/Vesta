@@ -47,6 +47,9 @@ CREATE TABLE IF NOT EXISTS users (
   telefono              VARCHAR(40)  NULL,
   avatar_url            VARCHAR(500) NULL,
   politica_aceptada_en  DATETIME NULL,
+  -- Hogar al que vuelve si sale del hogar actual. Se llena al aceptar una
+  -- invitación; sin esto, salir dejaba a la persona con la despensa vacía.
+  household_origen_id   INT UNSIGNED NULL,
   rol_hogar             ENUM('owner','member') NOT NULL DEFAULT 'member',
   refresh_token         TEXT NULL,
   created_at            DATETIME NULL,
@@ -54,8 +57,12 @@ CREATE TABLE IF NOT EXISTS users (
   PRIMARY KEY (id),
   UNIQUE KEY uniq_users_email (email),
   KEY idx_users_household (household_id),
+  KEY idx_users_household_origen (household_origen_id),
   CONSTRAINT fk_users_household FOREIGN KEY (household_id)
-    REFERENCES households (id) ON DELETE CASCADE ON UPDATE CASCADE
+    REFERENCES households (id) ON DELETE CASCADE ON UPDATE CASCADE,
+  -- Si el hogar de origen desaparece, se pierde el "volver": no se borra a nadie.
+  CONSTRAINT fk_users_household_origen FOREIGN KEY (household_origen_id)
+    REFERENCES households (id) ON DELETE SET NULL ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 -- ------------------------------------------------------------
@@ -260,6 +267,31 @@ CREATE TABLE IF NOT EXISTS password_reset_tokens (
   KEY idx_reset_user (user_id),
   CONSTRAINT fk_reset_user FOREIGN KEY (user_id)
     REFERENCES users (id) ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+-- ------------------------------------------------------------
+-- Historial de movimientos del hogar
+-- `actor_nombre` se copia además del user_id: si la persona se va del
+-- hogar, el historial tiene que seguir diciendo quién hizo qué.
+-- ------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS activity_logs (
+  id            INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  household_id  INT UNSIGNED NOT NULL,
+  user_id       INT UNSIGNED NULL,
+  actor_nombre  VARCHAR(120) NOT NULL,
+  accion        ENUM('producto_creado','producto_editado','producto_borrado',
+                     'stock_repuesto','stock_consumido','comprado',
+                     'recibo_cargado','miembro_entro','miembro_salio') NOT NULL,
+  objeto        VARCHAR(200) NOT NULL,
+  cantidad      DECIMAL(10,2) NULL,
+  created_at    DATETIME NULL,
+  PRIMARY KEY (id),
+  KEY idx_activity_household_fecha (household_id, created_at),
+  KEY idx_activity_user (user_id),
+  CONSTRAINT fk_activity_household FOREIGN KEY (household_id)
+    REFERENCES households (id) ON DELETE CASCADE ON UPDATE CASCADE,
+  CONSTRAINT fk_activity_user FOREIGN KEY (user_id)
+    REFERENCES users (id) ON DELETE SET NULL ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 SET FOREIGN_KEY_CHECKS = 1;

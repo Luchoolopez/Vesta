@@ -1,4 +1,5 @@
 import { beforeEach, afterAll, describe, it, expect } from 'vitest';
+import { fechaEn } from '../../utils/fecha.handle.js';
 import { sequelize, Household, Location, Product, Recipe } from '../../models/index.js';
 import * as alerts from '../alert.service.js';
 import * as pantry from '../pantry.service.js';
@@ -7,11 +8,9 @@ let householdId: number;
 let productId: number;
 let locationId: number;
 
-function fechaEn(dias: number): string {
-  const d = new Date();
-  d.setDate(d.getDate() + dias);
-  return d.toISOString().slice(0, 10);
-}
+// `fechaEn` sale de utils/fecha.handle: cuenta en la zona del hogar. El helper
+// que había acá usaba `toISOString()` (UTC), así que el test fallaba después de
+// las 21:00 argentinas porque contaba un día de más.
 
 beforeEach(async () => {
   await sequelize.sync({ force: true });

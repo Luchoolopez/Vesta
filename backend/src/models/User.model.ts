@@ -27,6 +27,13 @@ export class User extends Model<InferAttributes<User>, InferCreationAttributes<U
    * persona para poder volver a pedir el consentimiento.
    */
   declare politicaAceptadaEn: CreationOptional<Date | null>;
+  /**
+   * Hogar al que vuelve si sale (o la sacan) del hogar en el que está.
+   *
+   * Se guarda al aceptar una invitación. Sin esto, salir del hogar familiar
+   * dejaba a la persona con una despensa vacía en vez de con la suya.
+   */
+  declare householdOrigenId: CreationOptional<number | null>;
   declare rolHogar: CreationOptional<RolHogar>;
   declare refreshToken: CreationOptional<string | null>;
   declare readonly createdAt: CreationOptional<Date>;
@@ -47,6 +54,7 @@ User.init(
     telefono: { type: DataTypes.STRING(40), allowNull: true },
     avatarUrl: { type: DataTypes.STRING(500), allowNull: true },
     politicaAceptadaEn: { type: DataTypes.DATE, allowNull: true },
+    householdOrigenId: { type: DataTypes.INTEGER.UNSIGNED, allowNull: true },
     rolHogar: {
       type: DataTypes.ENUM('owner', 'member'),
       allowNull: false,

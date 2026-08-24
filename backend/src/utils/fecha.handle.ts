@@ -34,3 +34,19 @@ export function fechaEn(dias: number): string {
   const d = new Date(Date.UTC(anio, mes - 1, dia + dias));
   return d.toISOString().slice(0, 10);
 }
+
+/**
+ * Cuántos días calendario faltan hasta `fecha` (`YYYY-MM-DD`), en la zona del
+ * hogar. Negativo si ya pasó.
+ *
+ * Se compara fecha contra fecha y no instante contra instante: "mañana" es una
+ * cuestión de calendario, no de 24 horas exactas.
+ */
+export function diasHasta(fecha: string): number {
+  const aUTC = (iso: string) => {
+    const [a, m, d] = iso.slice(0, 10).split('-').map(Number);
+    return Date.UTC(a, m - 1, d);
+  };
+
+  return Math.round((aUTC(fecha) - aUTC(hoy())) / 86_400_000);
+}

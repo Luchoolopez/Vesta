@@ -519,6 +519,35 @@ un helper `parseId` en `utils/` y reemplazar los `Number(req.params.id)`.
 - "Cerrar Sesión" pasó **adentro** de la tarjeta de perfil, separado por un divisor.
 - El nombre del autor linkea a https://luciano-portafolio.vercel.app/ .
 
+### Volver al hogar propio + historial + ícono (23/08)
+- **Salir del hogar devuelve la despensa propia.** Antes, a quien sacaban le
+  creaban un hogar vacío y el suyo quedaba huérfano para siempre. Ahora `users`
+  guarda `household_origen_id` (se llena al aceptar la invitación) y al salir
+  vuelve ahí, con sus productos intactos. Solo si ese hogar ya no existe se crea
+  uno nuevo. Verificado: en familia ve "Leche", al salir recupera "Café del hijo".
+- **`POST /household/leave`**: salir por voluntad propia, no solo que te saquen.
+  Quien administra no puede irse dejando gente adentro (el hogar quedaría sin
+  nadie que pueda invitar ni sacar miembros).
+- **Historial de movimientos** (`activity_logs` + `GET /api/activity` + pantalla
+  `historial`, con botón en el perfil). Registra alta/edición/borrado de
+  productos y los movimientos de stock, con quién y cuánto.
+  - Se copia `actor_nombre` además del `user_id`: si esa persona se va del
+    hogar, el historial tiene que seguir diciendo quién hizo qué.
+  - `registrar()` **nunca tira**: es un registro, no parte de la operación. Si
+    falla escribir el historial no tiene por qué fallar la compra.
+  - El texto ("consumió Leche") se arma en la app, no se guarda: así se puede
+    cambiar la redacción sin migrar datos.
+- **Ícono de la app** desde `vesta-logo.svg`. Se rasterizó con Edge headless a
+  1024px y se generaron `icon`, `android-icon-foreground` (con 18% de aire, que
+  Android recorta), `splash-icon` y `favicon`. El SVG traía un rect `#1E1E1E` del
+  artboard de Figma detrás del logo: se saca antes de rasterizar.
+- **Login, registro y recuperación usan la palabra "Vesta"** y no el cuadrado
+  (`<Logo variant="wordmark">`). El cuadrado queda para el ícono de la app.
+- **Bug preexistente arreglado:** `alert.service` calculaba "mañana" con la hora
+  del sistema en vez de la zona del hogar, y los tests tenían su propio helper de
+  fechas en UTC. El test fallaba **según la hora del día** (después de las 21:00
+  contaba un día de más). Ahora todos usan `utils/fecha.handle`.
+
 ### Grupos familiares — revisión y arreglos (23/08)
 
 Se revisó el backend que "en teoría ya estaba" y **tenía tres problemas reales**,

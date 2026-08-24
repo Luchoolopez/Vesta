@@ -49,7 +49,7 @@ export default function NuevaContrasena() {
     return (
       <FormScreen contentStyle={styles.content}>
         <View style={styles.brand}>
-          <Logo size={84} />
+          <Logo variant="wordmark" size={52} />
           <Text style={styles.titulo}>Contraseña actualizada</Text>
           <Text style={styles.bajada}>
             Ya podés entrar con tu contraseña nueva. Si habías dejado la sesión abierta en otro
@@ -77,7 +77,7 @@ export default function NuevaContrasena() {
       </View>
 
       <View style={styles.brand}>
-        <Logo size={84} />
+        <Logo variant="wordmark" size={52} />
         <Text style={styles.titulo}>Revisá tu correo</Text>
         <Text style={styles.bajada}>
           {params.email

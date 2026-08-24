@@ -26,6 +26,7 @@ router.post(
   householdController.rejectInvitation,
 );
 router.delete('/members/:id', authenticate, householdController.removeMember);
+router.post('/leave', authenticate, householdController.leaveHousehold);
 router.post(
   '/invitations/accept',
   authenticate,
