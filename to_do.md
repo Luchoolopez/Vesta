@@ -519,6 +519,57 @@ un helper `parseId` en `utils/` y reemplazar los `Number(req.params.id)`.
 - "Cerrar Sesión" pasó **adentro** de la tarjeta de perfil, separado por un divisor.
 - El nombre del autor linkea a https://luciano-portafolio.vercel.app/ .
 
+### Grupos familiares — revisión y arreglos (23/08)
+
+Se revisó el backend que "en teoría ya estaba" y **tenía tres problemas reales**,
+todos demostrados con tests antes de arreglarlos:
+
+1. **Aceptar una invitación no cambiaba nada.** El `householdId` salía del JWT,
+   que se firma una vez y nunca se actualiza. Quien se unía a un hogar seguía
+   viendo su despensa vieja hasta volver a iniciar sesión, y quien era expulsado
+   conservaba el acceso hasta que venciera su token. Ahora `auth.middleware` lee
+   el hogar **de la base** en cada request. Cuesta una consulta por PK; a cambio
+   el hogar que ve la app es siempre el de verdad.
+2. **Invitar dos veces a la vez creaba dos invitaciones** para la misma persona
+   (test: `expected 2 to be 1`). El chequeo de "ya hay una pendiente" y el INSERT
+   no eran atómicos. Ahora va todo en una transacción con la fila del hogar
+   bloqueada.
+3. **Canjear el mismo código dos veces a la vez** era no determinista. Ahora la
+   invitación se bloquea dentro de la transacción y el UPDATE exige que siga en
+   `pendiente`: entra uno solo, el otro recibe "El código no es válido".
+
+**Además, un duplicado que apareció al probar con tres usuarios:** dos personas
+cargando "Pan" al mismo tiempo creaban **dos productos idénticos**, cada uno con
+su stock. `product.create` ahora reusa el producto que ya existe si el nombre
+normalizado coincide (misma regla que la lectura de recibos), dentro de una
+transacción con el hogar bloqueado. Verificado: de 2 productos pasó a 1.
+
+⚠️ **Los tests corren sobre SQLite, que no soporta transacciones concurrentes**
+("cannot start a transaction within a transaction"). Por eso lo que depende de
+bloqueos de fila está marcado `skip` en `household-concurrencia.test` y se
+verificó a mano contra MySQL real. Vale para cualquier cosa de concurrencia que
+se agregue más adelante.
+
+**Endpoints nuevos** (no existían y los diseños los piden):
+- `GET /household/invitations/preview?codigo=` — a qué hogar entra, quién lo
+  invitó y qué deja atrás, **antes** de aceptar.
+- `GET /household/invitations/mine` — las que me llegaron a mí.
+- `POST /household/invitations/reject` — rechazar (estado `rechazada`).
+- `DELETE /household/members/:id` — sacar del hogar. Solo quien administra, y
+  nunca a sí misma. A quien sacan **se le crea un hogar propio con sus 6
+  ubicaciones**: `household_id` es NOT NULL y además tiene que poder seguir
+  usando la app.
+- Las invitaciones ahora guardan un `nombre` opcional ("Tío Andrés"), como el diseño.
+
+**Pantallas:** `gestion-familiares` (49:77) reemplaza a la vieja invitar-miembro,
+y `invitacion` (49:13) para la invitación recibida. Desde el perfil se entra a la
+gestión y, si hay una invitación pendiente, aparece un aviso arriba.
+
+**Decisión abierta:** al unirse a otro hogar, el hogar anterior **no se borra**
+(queda sin miembros pero con su despensa). Preferí no hacer desaparecer datos sin
+aviso; la pantalla de invitación avisa cuántos productos deja atrás. Si preferís
+que se borre cuando queda vacío, es un cambio chico.
+
 ### Recuperación de contraseña con Resend (23/08)
 - `POST /auth/forgot-password` y `POST /auth/reset-password`, con limiter propio
   de 5 por hora: cada pedido manda un mail, y sin tope se puede quemar la cuota

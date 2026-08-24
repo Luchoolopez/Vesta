@@ -10,11 +10,20 @@ export function useInvitations() {
   });
 }
 
+/** Invitaciones que me llegaron a mí y siguen vigentes. */
+export function useMyInvitations() {
+  return useQuery({
+    queryKey: queryKeys.myInvitations,
+    queryFn: authApi.myInvitations,
+  });
+}
+
 export function useInvite() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: (email: string) => authApi.invite(email),
+    mutationFn: (input: { email: string; nombre?: string | null }) =>
+      authApi.invite(input.email, input.nombre),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: queryKeys.invitations });
     },
@@ -28,6 +37,58 @@ export function useCancelInvitation() {
     mutationFn: (id: number) => authApi.cancelInvitation(id),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: queryKeys.invitations });
+    },
+  });
+}
+
+/**
+ * Sacar a alguien del hogar.
+ *
+ * Invalida todo el cache y no solo el hogar: quien queda adentro sigue viendo
+ * lo mismo, pero conviene refrescar por si esa persona había cargado cosas.
+ */
+export function useRemoveMember() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (memberId: number) => authApi.removeMember(memberId),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.household });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.invitations });
+    },
+  });
+}
+
+export function usePreviewInvitation(codigo: string | null) {
+  return useQuery({
+    queryKey: [...queryKeys.invitations, 'preview', codigo],
+    queryFn: () => authApi.previewInvitation(codigo!),
+    enabled: !!codigo,
+    retry: false,
+  });
+}
+
+/**
+ * Aceptar una invitación cambia el hogar entero: despensa, lista, recetas,
+ * ubicaciones. Por eso se limpia **todo** el cache en vez de invalidar de a
+ * una: cualquier dato que quede del hogar anterior está de más.
+ */
+export function useAcceptInvitation() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (codigo: string) => authApi.acceptInvitation(codigo),
+    onSuccess: () => queryClient.clear(),
+  });
+}
+
+export function useRejectInvitation() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (codigo: string) => authApi.rejectInvitation(codigo),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.myInvitations });
     },
   });
 }

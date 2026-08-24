@@ -13,7 +13,7 @@ import type {
 } from '../validations/auth.validation.js';
 
 /** Ubicaciones con las que arranca todo hogar nuevo (las del diseño). */
-const UBICACIONES_POR_DEFECTO = [
+export const UBICACIONES_POR_DEFECTO = [
   { nombre: 'Heladera', icono: 'fridge' },
   { nombre: 'Almacén', icono: 'pantry' },
   { nombre: 'Freezer', icono: 'freezer' },

@@ -69,10 +69,18 @@ export function me() {
   return api<User>('/auth/me');
 }
 
+export interface Miembro {
+  id: number;
+  nombre: string;
+  apellido: string | null;
+  email: string;
+  rolHogar: 'owner' | 'member';
+}
+
 export interface Household {
   id: number;
   nombre: string;
-  members: Pick<User, 'id' | 'nombre' | 'email' | 'rolHogar'>[];
+  members: Miembro[];
 }
 
 export function getHousehold() {
@@ -81,6 +89,8 @@ export function getHousehold() {
 
 export interface Invitation {
   id: number;
+  /** Cómo mostrarla en la lista de pendientes ("Tío Andrés"). */
+  nombre: string | null;
   email: string;
   /** Código que la persona invitada usa para unirse. */
   codigo: string;
@@ -93,8 +103,44 @@ export function getInvitations() {
   return api<Invitation[]>('/household/invitations');
 }
 
-export function invite(email: string) {
-  return api<Invitation>('/household/invitations', { method: 'POST', body: { email } });
+export function invite(email: string, nombre?: string | null) {
+  return api<Invitation>('/household/invitations', {
+    method: 'POST',
+    body: { email, nombre: nombre?.trim() || null },
+  });
+}
+
+/** Lo que se muestra antes de aceptar: a qué hogar entra y qué deja atrás. */
+export interface InvitationPreview {
+  codigo: string;
+  invitadoPor: string;
+  hogar: {
+    id: number;
+    nombre: string;
+    miembros: { id: number; nombre: string; apellido: string | null }[];
+  };
+  dejaAtras: { productos: number; quedaVacio: boolean } | null;
+}
+
+export function previewInvitation(codigo: string) {
+  return api<InvitationPreview>(`/household/invitations/preview?codigo=${encodeURIComponent(codigo)}`);
+}
+
+export function rejectInvitation(codigo: string) {
+  return api<{ rechazada: boolean }>('/household/invitations/reject', {
+    method: 'POST',
+    body: { codigo },
+  });
+}
+
+/** Invitaciones dirigidas a mi email que siguen vigentes. */
+export function myInvitations() {
+  return api<Invitation[]>('/household/invitations/mine');
+}
+
+/** Saca a alguien del hogar. Solo puede quien administra. */
+export function removeMember(memberId: number) {
+  return api<Household>(`/household/members/${memberId}`, { method: 'DELETE' });
 }
 
 export function cancelInvitation(id: number) {

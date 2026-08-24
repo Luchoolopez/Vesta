@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react';
 import { Linking, Pressable, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
-import { Coffee, Pencil } from 'lucide-react-native';
+import { Coffee, Mail, Pencil, Users } from 'lucide-react-native';
 import { FormScreen } from '@/components/FormScreen';
 import { ALTO_HEADER, Button, Input, Screen, ScreenHeader, Text } from '@/components/ui';
 import { useHeaderScroll } from '@/hooks/useHeaderScroll';
+import { useHousehold } from '@/hooks/useHousehold';
+import { useMyInvitations } from '@/hooks/useInvitations';
 import { useAuth } from '@/context/AuthContext';
 import { ApiError } from '@/api/client';
 import { calcularCambiosPerfil, iniciales } from '@/utils/perfil';
@@ -22,6 +24,11 @@ const PRIVACIDAD_URL = 'https://vesta-privacidad.vercel.app/';
 export default function Perfil() {
   const { user, signOut, updateProfile } = useAuth();
   const { scrolled, scrollProps } = useHeaderScroll();
+  const household = useHousehold();
+  const misInvitaciones = useMyInvitations();
+
+  /** Invitación que le llegó a esta persona y todavía no resolvió. */
+  const invitacionPendiente = misInvitaciones.data?.[0] ?? null;
 
   /**
    * Arranca en modo lectura, como el diseño. "Editar perfil" convierte los
@@ -157,6 +164,44 @@ export default function Perfil() {
             <Text style={styles.logoutText}>Cerrar Sesión</Text>
           </Pressable>
         </View>
+
+        {invitacionPendiente ? (
+          <Pressable
+            accessibilityRole="button"
+            onPress={() =>
+              router.push({
+                pathname: '/invitacion',
+                params: { codigo: invitacionPendiente.codigo },
+              })
+            }
+            style={({ pressed }) => [styles.invitacion, pressed && styles.pressed]}
+          >
+            <View style={styles.invitacionIcono}>
+              <Mail size={sizes.iconMd} color={colors.brand} />
+            </View>
+            <View style={styles.invitacionTexto}>
+              <Text style={styles.invitacionTitulo}>Te invitaron a un hogar</Text>
+              <Text variant="caption">Tocá para ver de quién es y decidir</Text>
+            </View>
+          </Pressable>
+        ) : null}
+
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => router.push('/invitar-miembro')}
+          style={({ pressed }) => [styles.hogar, pressed && styles.pressed]}
+        >
+          <View style={styles.hogarIcono}>
+            <Users size={sizes.iconMd} color={colors.brand} />
+          </View>
+          <View style={styles.invitacionTexto}>
+            <Text style={styles.invitacionTitulo}>{household.data?.nombre ?? 'Mi hogar'}</Text>
+            <Text variant="caption">
+              {household.data?.members.length ?? 0}{' '}
+              {household.data?.members.length === 1 ? 'miembro' : 'miembros'}
+            </Text>
+          </View>
+        </Pressable>
 
         <View style={styles.acciones}>
           <View style={styles.about}>
@@ -339,6 +384,50 @@ const styles = StyleSheet.create({
     fontFamily: fonts.bodySemibold,
     fontSize: fontSizes.md,
     color: colors.danger,
+  },
+  invitacion: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing['3xl'],
+    backgroundColor: colors.brandSoft,
+    borderRadius: radii.button,
+    padding: spacing['3xl'],
+  },
+  invitacionIcono: {
+    width: sizes.avatar,
+    height: sizes.avatar,
+    borderRadius: sizes.avatar / 2,
+    backgroundColor: colors.surface,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  invitacionTexto: {
+    flex: 1,
+    gap: spacing.xxs,
+  },
+  invitacionTitulo: {
+    fontFamily: fonts.bodySemibold,
+    fontSize: fontSizes.base,
+    color: colors.text,
+  },
+  hogar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing['3xl'],
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radii.button,
+    padding: spacing['3xl'],
+    ...shadows.card,
+  },
+  hogarIcono: {
+    width: sizes.avatar,
+    height: sizes.avatar,
+    borderRadius: sizes.avatar / 2,
+    backgroundColor: colors.brandSoft,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   about: {
     backgroundColor: colors.surface,

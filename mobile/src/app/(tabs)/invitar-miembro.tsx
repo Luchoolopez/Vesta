@@ -1,194 +1,473 @@
 import { useState } from 'react';
-import { Platform, Pressable, Share, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, Share, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
-import { Share2, X } from 'lucide-react-native';
-import { FormScreen } from '@/components/FormScreen';
-import { Button, Input, Screen, ScreenHeader, Text } from '@/components/ui';
+import { Mail, UserPlus, UserX } from 'lucide-react-native';
+import {
+  ALTO_HEADER,
+  BottomSheet,
+  Button,
+  ConfirmDialog,
+  Input,
+  Screen,
+  ScreenHeader,
+  Text,
+} from '@/components/ui';
+import { useAuth } from '@/context/AuthContext';
+import { useHeaderScroll } from '@/hooks/useHeaderScroll';
 import { useHousehold } from '@/hooks/useHousehold';
-import { useCancelInvitation, useInvitations, useInvite } from '@/hooks/useInvitations';
+import {
+  useCancelInvitation,
+  useInvitations,
+  useInvite,
+  useRemoveMember,
+} from '@/hooks/useInvitations';
 import { ApiError } from '@/api/client';
-import type { Invitation } from '@/api/auth.api';
+import type { Invitation, Miembro } from '@/api/auth.api';
 import { colors, fonts, fontSizes, radii, shadows, sizes, spacing } from '@/theme';
 
-export default function InvitarMiembro() {
+/**
+ * Colores de avatar del diseño. Se elige por posición y no al azar para que a
+ * cada persona le toque siempre el mismo.
+ */
+const COLORES_AVATAR = ['#556e5d', '#7b8e81', '#9caf9f', '#a3b899'];
+
+function iniciales(nombre: string, apellido?: string | null) {
+  const letras = `${nombre.trim()[0] ?? ''}${apellido?.trim()[0] ?? ''}`;
+  return letras.toUpperCase() || '?';
+}
+
+/** Gestión de familiares (`gestion-familiares` en Figma). */
+export default function GestionFamiliares() {
+  const { user } = useAuth();
+  const { scrolled, scrollProps } = useHeaderScroll();
+
   const household = useHousehold();
   const invitations = useInvitations();
   const invite = useInvite();
   const cancelInvitation = useCancelInvitation();
+  const removeMember = useRemoveMember();
 
-  const [email, setEmail] = useState('');
-  const [error, setError] = useState<string | null>(null);
+  const [invitando, setInvitando] = useState(false);
+  const [aQuitar, setAQuitar] = useState<Miembro | null>(null);
   const [nueva, setNueva] = useState<Invitation | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const miembros = household.data?.members ?? [];
+  const pendientes = invitations.data ?? [];
+  const soyAdmin = user?.rolHogar === 'owner';
 
   const onBack = () => (router.canGoBack() ? router.back() : router.replace('/perfil'));
 
-  const onInvitar = async () => {
+  const onQuitar = async () => {
+    if (!aQuitar) return;
     setError(null);
-
-    if (!email.trim()) {
-      setError('Escribí un correo electrónico');
-      return;
-    }
-
     try {
-      setNueva(await invite.mutateAsync(email.trim()));
-      setEmail('');
+      await removeMember.mutateAsync(aQuitar.id);
+      setAQuitar(null);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'No pudimos crear la invitación');
+      setError(err instanceof ApiError ? err.message : 'No pudimos sacar a esa persona');
+      setAQuitar(null);
     }
   };
-
-  const onCompartir = async (invitacion: Invitation) => {
-    const mensaje =
-      `Te invito a nuestro hogar en Vesta. Tu código es ${invitacion.codigo}. ` +
-      'Creá tu cuenta en la app y usalo para unirte.';
-
-    // En web `Share` no existe en todos los navegadores; ahí el código queda
-    // igual visible en pantalla para copiarlo a mano.
-    try {
-      await Share.share({ message: mensaje });
-    } catch {
-      setError('No pudimos abrir el menú de compartir; copiá el código a mano');
-    }
-  };
-
-  const pendientes = invitations.data ?? [];
 
   return (
     <Screen edges={['top']}>
-      <ScreenHeader title="Agregar Miembro" onBack={onBack} />
+      <ScreenHeader
+        title={household.data?.nombre ?? 'Mi hogar'}
+        onBack={onBack}
+        floating
+        scrolled={scrolled}
+      />
 
-      <FormScreen contentStyle={styles.content}>
+      <ScrollView
+        {...scrollProps}
+        contentContainerStyle={styles.contenido}
+        showsVerticalScrollIndicator={false}
+      >
+        <Text style={styles.subtitulo}>
+          {miembros.length} {miembros.length === 1 ? 'miembro activo' : 'miembros activos'}
+        </Text>
+
         <View style={styles.card}>
-          <Text style={styles.descripcion}>
-            Ingresá el correo electrónico de la persona que querés invitar al hogar.
-          </Text>
+          <Text style={styles.cardTitulo}>Miembros de la familia</Text>
 
-          <Input
-            label="Correo Electrónico"
-            value={email}
-            onChangeText={setEmail}
-            placeholder="correo@ejemplo.com"
-            autoCapitalize="none"
-            keyboardType="email-address"
-          />
-
-          {error ? (
-            <Text variant="caption" color={colors.danger}>
-              {error}
-            </Text>
-          ) : null}
-
-          <Button
-            title="Enviar Invitación"
-            loading={invite.isPending}
-            onPress={() => void onInvitar()}
-          />
-
-          <Text style={styles.nota}>
-            Todavía no mandamos mails: compartile vos el código y lo usa al crear su cuenta.
-          </Text>
-        </View>
-
-        {nueva ? (
-          <View style={styles.codigoCard}>
-            <Text variant="badge" color={colors.brand}>
-              CÓDIGO PARA {nueva.email.toUpperCase()}
-            </Text>
-
-            <Text selectable style={styles.codigo}>
-              {nueva.codigo}
-            </Text>
-
-            {Platform.OS !== 'web' ? (
-              <Pressable
-                accessibilityRole="button"
-                onPress={() => void onCompartir(nueva)}
-                style={({ pressed }) => [styles.compartir, pressed && styles.pressed]}
+          {miembros.map((m, i) => (
+            <View key={m.id} style={[styles.fila, i === miembros.length - 1 && styles.filaUltima]}>
+              <View
+                style={[styles.avatar, { backgroundColor: COLORES_AVATAR[i % COLORES_AVATAR.length] }]}
               >
-                <Share2 size={sizes.iconSm} color={colors.brand} />
-                <Text style={styles.compartirTexto}>Compartir</Text>
-              </Pressable>
-            ) : null}
-          </View>
-        ) : null}
-
-        <View style={styles.seccion}>
-          <Text variant="badge">EN EL HOGAR</Text>
-          {household.data?.members.map((m) => (
-            <View key={m.id} style={styles.fila}>
-              <View style={styles.filaTexto}>
-                <Text variant="chip">{m.nombre}</Text>
-                <Text variant="caption">{m.email}</Text>
+                <Text style={styles.avatarTexto}>{iniciales(m.nombre, m.apellido)}</Text>
               </View>
-              <Text variant="caption" color={colors.textSoft}>
-                {m.rolHogar === 'owner' ? 'dueño' : 'miembro'}
-              </Text>
+
+              <View style={styles.info}>
+                <View style={styles.nombreFila}>
+                  <Text style={styles.nombre} numberOfLines={1}>
+                    {[m.nombre, m.apellido].filter(Boolean).join(' ')}
+                  </Text>
+                  <View style={[styles.rol, m.rolHogar === 'owner' && styles.rolAdmin]}>
+                    <Text style={[styles.rolTexto, m.rolHogar === 'owner' && styles.rolTextoAdmin]}>
+                      {m.rolHogar === 'owner' ? 'Administrador' : 'Miembro'}
+                    </Text>
+                  </View>
+                </View>
+                <Text style={styles.email} numberOfLines={1}>
+                  {m.email}
+                </Text>
+              </View>
+
+              {/* Solo quien administra puede sacar, y nunca a sí misma. */}
+              {soyAdmin && m.id !== user?.id ? (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={`Sacar a ${m.nombre} del hogar`}
+                  hitSlop={6}
+                  onPress={() => setAQuitar(m)}
+                  style={({ pressed }) => [styles.quitar, pressed && styles.pressed]}
+                >
+                  <UserX size={sizes.iconSm} color={colors.textSoft} />
+                </Pressable>
+              ) : null}
             </View>
           ))}
         </View>
 
         {pendientes.length > 0 ? (
           <View style={styles.seccion}>
-            <Text variant="badge">INVITACIONES PENDIENTES</Text>
+            <Text style={styles.seccionTitulo}>Invitaciones pendientes</Text>
+
             {pendientes.map((inv) => (
-              <View key={inv.id} style={styles.fila}>
-                <View style={styles.filaTexto}>
-                  <Text variant="chip">{inv.email}</Text>
-                  <Text variant="caption">Código {inv.codigo}</Text>
+              <Pressable
+                key={inv.id}
+                accessibilityRole="button"
+                accessibilityLabel={`Compartir código de ${inv.nombre ?? inv.email}`}
+                onPress={() =>
+                  void Share.share({
+                    message:
+                      `Te invito a nuestro hogar en Vesta. Tu código es ${inv.codigo}. ` +
+                      'Creá tu cuenta en la app y usalo para unirte.',
+                  }).catch(() => setError('No pudimos abrir el menú de compartir'))
+                }
+                style={({ pressed }) => [styles.pendiente, pressed && styles.pressed]}
+              >
+                <View style={styles.sobre}>
+                  <Mail size={sizes.iconSm} color={colors.brand} />
                 </View>
+
+                <View style={styles.info}>
+                  <Text style={styles.pendienteNombre} numberOfLines={1}>
+                    {inv.nombre ?? inv.email}
+                  </Text>
+                  <Text style={styles.email} numberOfLines={1}>
+                    {inv.nombre ? inv.email : `Código ${inv.codigo}`}
+                  </Text>
+                </View>
+
+                <View style={styles.badgePendiente}>
+                  <Text style={styles.badgePendienteTexto}>Pendiente</Text>
+                </View>
+
                 <Pressable
                   accessibilityRole="button"
                   accessibilityLabel={`Cancelar invitación a ${inv.email}`}
-                  hitSlop={8}
+                  hitSlop={6}
                   onPress={() => void cancelInvitation.mutateAsync(inv.id)}
-                  style={({ pressed }) => (pressed ? styles.pressed : null)}
+                  style={({ pressed }) => [styles.quitar, pressed && styles.pressed]}
                 >
-                  <X size={sizes.iconLg} color={colors.textSoft} />
+                  <UserX size={sizes.iconSm} color={colors.textSoft} />
                 </Pressable>
-              </View>
+              </Pressable>
             ))}
           </View>
         ) : null}
-      </FormScreen>
+
+        {error ? (
+          <Text variant="caption" color={colors.danger} style={styles.centrado}>
+            {error}
+          </Text>
+        ) : null}
+
+        {soyAdmin ? (
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => {
+              setNueva(null);
+              setError(null);
+              setInvitando(true);
+            }}
+            style={({ pressed }) => [styles.invitar, pressed && styles.pressed]}
+          >
+            <UserPlus size={sizes.iconMd} color={colors.textOnBrand} />
+            <Text style={styles.invitarTexto}>Invitar nuevo miembro</Text>
+          </Pressable>
+        ) : (
+          <Text variant="caption" style={styles.centrado}>
+            Solo quien administra el hogar puede invitar o sacar miembros.
+          </Text>
+        )}
+      </ScrollView>
+
+      <HojaInvitar
+        visible={invitando}
+        creada={nueva}
+        guardando={invite.isPending}
+        onClose={() => setInvitando(false)}
+        onSubmit={async (values) => {
+          setError(null);
+          try {
+            setNueva(await invite.mutateAsync(values));
+          } catch (err) {
+            setError(err instanceof ApiError ? err.message : 'No pudimos crear la invitación');
+            setInvitando(false);
+          }
+        }}
+      />
+
+      <ConfirmDialog
+        visible={aQuitar !== null}
+        title={`¿Sacar a ${aQuitar?.nombre} del hogar?`}
+        message="Va a dejar de ver esta despensa y va a empezar con un hogar propio y vacío. Sus datos no se borran."
+        confirmLabel="Sacar del hogar"
+        destructive
+        onConfirm={() => void onQuitar()}
+        onCancel={() => setAQuitar(null)}
+      />
     </Screen>
   );
 }
 
+/** Hoja para invitar: email + nombre opcional, y después el código a compartir. */
+function HojaInvitar({
+  visible,
+  creada,
+  guardando,
+  onClose,
+  onSubmit,
+}: {
+  visible: boolean;
+  creada: Invitation | null;
+  guardando: boolean;
+  onClose: () => void;
+  onSubmit: (values: { email: string; nombre?: string | null }) => void;
+}) {
+  const [email, setEmail] = useState('');
+  const [nombre, setNombre] = useState('');
+
+  if (creada) {
+    return (
+      <BottomSheet visible={visible} onClose={onClose} title="Invitación creada">
+        <View style={styles.hoja}>
+          <Text variant="caption">
+            Pasale este código a {creada.nombre ?? creada.email}. Lo usa al crear su cuenta o desde
+            su perfil.
+          </Text>
+
+          <View style={styles.codigoCaja}>
+            <Text selectable style={styles.codigo}>
+              {creada.codigo}
+            </Text>
+          </View>
+
+          <Button
+            title="Compartir código"
+            onPress={() =>
+              void Share.share({
+                message:
+                  `Te invito a nuestro hogar en Vesta. Tu código es ${creada.codigo}. ` +
+                  'Creá tu cuenta en la app y usalo para unirte.',
+              }).catch(() => undefined)
+            }
+          />
+          <Button title="Listo" variant="secondary" onPress={onClose} />
+        </View>
+      </BottomSheet>
+    );
+  }
+
+  return (
+    <BottomSheet visible={visible} onClose={onClose} title="Invitar nuevo miembro">
+      <View style={styles.hoja}>
+        <Input
+          label="Correo electrónico"
+          value={email}
+          onChangeText={setEmail}
+          placeholder="correo@ejemplo.com"
+          autoCapitalize="none"
+          keyboardType="email-address"
+        />
+        <Input
+          label="Cómo llamarle (opcional)"
+          value={nombre}
+          onChangeText={setNombre}
+          placeholder="Tío Andrés"
+          autoCapitalize="words"
+        />
+
+        <Button
+          title="Enviar invitación"
+          loading={guardando}
+          disabled={!email.trim()}
+          onPress={() => onSubmit({ email: email.trim(), nombre: nombre.trim() || null })}
+        />
+      </View>
+    </BottomSheet>
+  );
+}
+
 const styles = StyleSheet.create({
-  content: {
-    // El diseño usa 24; FormScreen trae 32 por defecto.
+  contenido: {
     paddingHorizontal: spacing.screen,
-    paddingTop: spacing.xl,
-    gap: spacing['4xl'],
+    paddingTop: ALTO_HEADER + spacing.md,
+    paddingBottom: spacing['5xl'] * 2,
+    gap: spacing.screen,
+  },
+  subtitulo: {
+    fontFamily: fonts.bodyRegular,
+    fontSize: fontSizes.badge,
+    color: colors.textSubtle,
+    textAlign: 'center',
+    marginTop: -spacing.xl,
   },
   card: {
     backgroundColor: colors.surface,
     borderWidth: 1,
     borderColor: colors.border,
-    borderRadius: radii.button,
+    borderRadius: radii.illustration,
     padding: spacing['4xl'],
-    gap: spacing['4xl'],
+    gap: spacing.md,
     ...shadows.card,
   },
-  descripcion: {
-    fontFamily: fonts.bodyRegular,
+  cardTitulo: {
+    fontFamily: fonts.headingBold,
+    fontSize: fontSizes.md,
+    color: colors.text,
+  },
+  fila: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xl,
+    paddingVertical: spacing.xl,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
+  },
+  filaUltima: {
+    borderBottomWidth: 0,
+  },
+  avatar: {
+    width: sizes.avatar,
+    height: sizes.avatar,
+    borderRadius: sizes.avatar / 2,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  avatarTexto: {
+    fontFamily: fonts.headingSemibold,
     fontSize: fontSizes.sm,
-    lineHeight: fontSizes.sm * 1.5,
-    color: colors.textSoft,
+    color: colors.textOnBrand,
   },
-  nota: {
+  info: {
+    flex: 1,
+    gap: spacing.xxs,
+  },
+  nombreFila: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    flexWrap: 'wrap',
+  },
+  nombre: {
+    fontFamily: fonts.headingBold,
+    fontSize: fontSizes.base,
+    color: colors.text,
+  },
+  rol: {
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.xxs,
+    borderRadius: radii.xs,
+    backgroundColor: colors.surfaceMuted,
+  },
+  rolAdmin: {
+    backgroundColor: 'rgba(85, 110, 93, 0.08)',
+  },
+  rolTexto: {
+    fontFamily: fonts.bodySemibold,
+    fontSize: 10,
+    color: colors.textMuted,
+  },
+  rolTextoAdmin: {
+    color: colors.brand,
+  },
+  email: {
     fontFamily: fonts.bodyRegular,
-    fontSize: fontSizes.badge,
-    lineHeight: fontSizes.badge * 1.4,
+    fontSize: fontSizes.chip,
     color: colors.textSubtle,
-    textAlign: 'center',
   },
-  codigoCard: {
+  quitar: {
+    padding: spacing.md,
+    borderRadius: radii.md,
+  },
+  seccion: {
+    gap: spacing.xl,
+  },
+  seccionTitulo: {
+    fontFamily: fonts.headingBold,
+    fontSize: fontSizes.base,
+    color: colors.textMuted,
+  },
+  pendiente: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xl,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radii.button,
+    padding: spacing['3xl'],
+  },
+  sobre: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: colors.brandSoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  pendienteNombre: {
+    fontFamily: fonts.headingSemibold,
+    fontSize: fontSizes.sm,
+    color: colors.text,
+  },
+  badgePendiente: {
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.xs,
+    borderRadius: radii.sm,
+    backgroundColor: '#fef3c7',
+  },
+  badgePendienteTexto: {
+    fontFamily: fonts.bodySemibold,
+    fontSize: 11,
+    color: '#b45309',
+  },
+  invitar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.md,
+    backgroundColor: colors.brand,
+    borderRadius: radii.input,
+    padding: spacing['3xl'],
+  },
+  invitarTexto: {
+    fontFamily: fonts.bodySemibold,
+    fontSize: fontSizes.md,
+    color: colors.textOnBrand,
+  },
+  hoja: {
+    gap: spacing['3xl'],
+  },
+  codigoCaja: {
     backgroundColor: colors.brandSoft,
     borderRadius: radii.button,
     padding: spacing['4xl'],
-    gap: spacing.xl,
     alignItems: 'center',
   },
   codigo: {
@@ -197,31 +476,8 @@ const styles = StyleSheet.create({
     letterSpacing: 4,
     color: colors.brand,
   },
-  compartir: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-  },
-  compartirTexto: {
-    fontFamily: fonts.bodySemibold,
-    fontSize: fontSizes.sm,
-    color: colors.brand,
-  },
-  seccion: {
-    gap: spacing.xl,
-  },
-  fila: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    backgroundColor: colors.surface,
-    borderRadius: radii.card,
-    paddingHorizontal: spacing['3xl'],
-    paddingVertical: spacing['2xl'],
-  },
-  filaTexto: {
-    gap: spacing.xxs,
-    flex: 1,
+  centrado: {
+    textAlign: 'center',
   },
   pressed: {
     opacity: 0.6,
