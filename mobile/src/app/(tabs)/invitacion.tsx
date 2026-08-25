@@ -3,7 +3,7 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'reac
 import { router, useLocalSearchParams } from 'expo-router';
 import { House, Shield } from 'lucide-react-native';
 import { PantryIllustration } from '@/components/PantryIllustration';
-import { Button, Logo, Screen, Text } from '@/components/ui';
+import { Button, Input, Logo, Screen, ScreenHeader, Text } from '@/components/ui';
 import {
   useAcceptInvitation,
   usePreviewInvitation,
@@ -25,9 +25,19 @@ function iniciales(nombre: string, apellido?: string | null) {
  * despensa que ve la persona, así que no puede ser un click a ciegas.
  */
 export default function Invitacion() {
-  const { codigo } = useLocalSearchParams<{ codigo?: string }>();
+  const params = useLocalSearchParams<{ codigo?: string }>();
 
-  const preview = usePreviewInvitation(codigo ?? null);
+  /**
+   * Normalmente el código llega por params: la invitación aparece sola en el
+   * perfil porque el backend la busca por email. Se puede escribir a mano para
+   * el caso en que la invitaron a una dirección distinta de la de su cuenta:
+   * ahí no hay match por email y el código es la única forma de entrar.
+   */
+  const [escrito, setEscrito] = useState('');
+  const [buscando, setBuscando] = useState<string | null>(params.codigo ?? null);
+  const codigo = buscando;
+
+  const preview = usePreviewInvitation(codigo);
   const aceptar = useAcceptInvitation();
   const rechazar = useRejectInvitation();
   const [error, setError] = useState<string | null>(null);
@@ -55,6 +65,40 @@ export default function Invitacion() {
     volver();
   };
 
+  // Sin código no hay nada que previsualizar: se pide.
+  if (!codigo) {
+    return (
+      <Screen edges={['top']}>
+        <ScreenHeader title="Unirme a un hogar" onBack={volver} />
+
+        <View style={styles.centro}>
+          <Logo variant="wordmark" size={44} />
+          <Text variant="caption" style={styles.centrado}>
+            Si te invitaron a un correo distinto del de tu cuenta, la invitación no te aparece
+            sola. Pedile el código a quien te invitó.
+          </Text>
+
+          <View style={styles.formCodigo}>
+            <Input
+              label="Código de invitación"
+              value={escrito}
+              onChangeText={(t) => setEscrito(t.toUpperCase())}
+              placeholder="ABCD1234"
+              autoCapitalize="characters"
+              autoCorrect={false}
+              maxLength={12}
+            />
+            <Button
+              title="Buscar invitación"
+              disabled={escrito.trim().length < 4}
+              onPress={() => setBuscando(escrito.trim())}
+            />
+          </View>
+        </View>
+      </Screen>
+    );
+  }
+
   if (preview.isLoading) {
     return (
       <Screen>
@@ -79,6 +123,14 @@ export default function Invitacion() {
           <Text variant="caption" style={styles.centrado}>
             {mensaje}
           </Text>
+          <Button
+            title="Probar con otro código"
+            variant="secondary"
+            onPress={() => {
+              setEscrito('');
+              setBuscando(null);
+            }}
+          />
           <Button title="Volver" variant="secondary" onPress={volver} />
         </View>
       </Screen>
@@ -320,6 +372,10 @@ const styles = StyleSheet.create({
   },
   centrado: {
     textAlign: 'center',
+  },
+  formCodigo: {
+    width: '100%',
+    gap: spacing['3xl'],
   },
   pressed: {
     opacity: 0.6,

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Pressable, ScrollView, Share, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
-import { Mail, UserPlus, UserX } from 'lucide-react-native';
+import { Check, Mail, UserPlus, UserX } from 'lucide-react-native';
 import {
   ALTO_HEADER,
   BottomSheet,
@@ -143,8 +143,8 @@ export default function GestionFamiliares() {
                 onPress={() =>
                   void Share.share({
                     message:
-                      `Te invito a nuestro hogar en Vesta. Tu código es ${inv.codigo}. ` +
-                      'Creá tu cuenta en la app y usalo para unirte.',
+                      'Te invité a nuestro hogar en Vesta 🏡 Abrí la app y entrá a tu perfil: ' +
+                      'ahí te va a aparecer la invitación para aceptar.',
                   }).catch(() => setError('No pudimos abrir el menú de compartir'))
                 }
                 style={({ pressed }) => [styles.pendiente, pressed && styles.pressed]}
@@ -158,7 +158,7 @@ export default function GestionFamiliares() {
                     {inv.nombre ?? inv.email}
                   </Text>
                   <Text style={styles.email} numberOfLines={1}>
-                    {inv.nombre ? inv.email : `Código ${inv.codigo}`}
+                    {inv.email}
                   </Text>
                 </View>
 
@@ -254,29 +254,40 @@ function HojaInvitar({
 
   if (creada) {
     return (
-      <BottomSheet visible={visible} onClose={onClose} title="Invitación creada">
+      <BottomSheet visible={visible} onClose={onClose} title="Invitación enviada">
         <View style={styles.hoja}>
-          <Text variant="caption">
-            Pasale este código a {creada.nombre ?? creada.email}. Lo usa al crear su cuenta o desde
-            su perfil.
-          </Text>
-
-          <View style={styles.codigoCaja}>
-            <Text selectable style={styles.codigo}>
-              {creada.codigo}
+          <View style={styles.listoCaja}>
+            <Check size={sizes.iconXl} color={colors.brand} />
+            <Text style={styles.listoTexto}>
+              A {creada.nombre ?? creada.email} le va a aparecer la invitación en su perfil de
+              Vesta. No tiene que hacer nada más que aceptarla.
             </Text>
           </View>
 
           <Button
-            title="Compartir código"
+            title="Avisarle"
             onPress={() =>
               void Share.share({
                 message:
-                  `Te invito a nuestro hogar en Vesta. Tu código es ${creada.codigo}. ` +
-                  'Creá tu cuenta en la app y usalo para unirte.',
+                  `Te invité a nuestro hogar en Vesta 🏡 Abrí la app y entrá a tu perfil: ` +
+                  'ahí te va a aparecer la invitación para aceptar.',
               }).catch(() => undefined)
             }
           />
+
+          {/* El código solo hace falta si se la invitó a un correo distinto del
+              de su cuenta: ahí no hay match por email y no le aparece sola. */}
+          <View style={styles.respaldo}>
+            <Text style={styles.respaldoTitulo}>¿No le aparece?</Text>
+            <Text variant="caption">
+              Puede ser que su cuenta use otro correo. Pasale este código y que lo ingrese desde
+              Perfil → Unirme con un código.
+            </Text>
+            <Text selectable style={styles.codigoChico}>
+              {creada.codigo}
+            </Text>
+          </View>
+
           <Button title="Listo" variant="secondary" onPress={onClose} />
         </View>
       </BottomSheet>
@@ -464,17 +475,38 @@ const styles = StyleSheet.create({
   hoja: {
     gap: spacing['3xl'],
   },
-  codigoCaja: {
+  listoCaja: {
+    alignItems: 'center',
+    gap: spacing.xl,
     backgroundColor: colors.brandSoft,
     borderRadius: radii.button,
     padding: spacing['4xl'],
-    alignItems: 'center',
   },
-  codigo: {
+  listoTexto: {
+    fontFamily: fonts.bodyRegular,
+    fontSize: fontSizes.sm,
+    lineHeight: fontSizes.sm * 1.5,
+    color: colors.textMuted,
+    textAlign: 'center',
+  },
+  respaldo: {
+    gap: spacing.md,
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+    paddingTop: spacing['3xl'],
+  },
+  respaldoTitulo: {
+    fontFamily: fonts.bodySemibold,
+    fontSize: fontSizes.sm,
+    color: colors.text,
+  },
+  codigoChico: {
     fontFamily: fonts.headingBold,
-    fontSize: fontSizes.title,
-    letterSpacing: 4,
+    fontSize: fontSizes.lg,
+    letterSpacing: 3,
     color: colors.brand,
+    textAlign: 'center',
+    paddingVertical: spacing.md,
   },
   centrado: {
     textAlign: 'center',

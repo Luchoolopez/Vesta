@@ -519,6 +519,27 @@ un helper `parseId` en `utils/` y reemplazar los `Number(req.params.id)`.
 - "Cerrar Sesión" pasó **adentro** de la tarjeta de perfil, separado por un divisor.
 - El nombre del autor linkea a https://luciano-portafolio.vercel.app/ .
 
+### El código de invitación no lo usaba nadie (25/08)
+El flujo tenía una inconsistencia: a quien invitaba se le mostraba un código
+grande para compartir, pero a la persona invitada **la invitación le aparecía
+sola en el perfil** (el backend la busca por email) y nunca se le pedía nada.
+Peor: **no existía ninguna pantalla donde escribir un código**, así que si se lo
+pasaba, no tenía dónde ponerlo.
+
+Quedó así porque se construyó en dos etapas: primero el código era el único
+camino, después se agregó `/invitations/mine` y el código quedó de adorno.
+
+Se invirtió el énfasis en vez de borrarlo, porque hay un caso donde sí importa:
+si invitás a `juan@gmail.com` pero su cuenta es `jperez@gmail.com`, no hay match
+por email y esa invitación es invisible para siempre.
+
+- La hoja de invitar ahora dice **"le va a aparecer en su perfil"** y el botón
+  comparte un aviso, no un código.
+- El código quedó abajo, como respuesta a "¿No le aparece?".
+- **Nueva pantalla para escribir el código** (Perfil → "Unirme con un código"),
+  que antes no existía. Verificado: con correos distintos no le aparece sola,
+  pero con el código a mano entra igual.
+
 ### Borrado de cuenta + backups (25/08)
 - **`DELETE /api/auth/me`** con confirmación por contraseña, y la hoja en el
   perfil. Era el bloqueante duro de Google Play: una app que deja crear cuenta

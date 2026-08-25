@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Linking, Pressable, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
-import { Coffee, History, Mail, Pencil, TriangleAlert, Users } from 'lucide-react-native';
+import { Coffee, History, KeyRound, Mail, Pencil, TriangleAlert, Users } from 'lucide-react-native';
 import { FormScreen } from '@/components/FormScreen';
 import { ALTO_HEADER, BottomSheet, Button, Input, Screen, ScreenHeader, Text } from '@/components/ui';
 import { useHeaderScroll } from '@/hooks/useHeaderScroll';
@@ -220,6 +220,21 @@ export default function Perfil() {
             </Text>
           </View>
         </Pressable>
+
+        {/* Salida para quien fue invitada a un correo distinto del de su cuenta:
+            ahí la invitación no aparece sola y el código es la única forma. */}
+        {!invitacionPendiente ? (
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => router.push('/invitacion')}
+            style={({ pressed }) => [styles.politica, pressed && styles.pressed]}
+          >
+            <View style={styles.unirmeFila}>
+              <KeyRound size={sizes.iconSm} color={colors.textSoft} />
+              <Text style={styles.politicaTexto}>Unirme con un código</Text>
+            </View>
+          </Pressable>
+        ) : null}
 
         <Pressable
           accessibilityRole="button"
@@ -575,6 +590,11 @@ const styles = StyleSheet.create({
     fontSize: fontSizes.chip,
     lineHeight: fontSizes.chip * 1.4,
     color: colors.danger,
+  },
+  unirmeFila: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
   },
   politicaTexto: {
     fontFamily: fonts.bodyRegular,
