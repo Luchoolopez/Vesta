@@ -519,6 +519,50 @@ un helper `parseId` en `utils/` y reemplazar los `Number(req.params.id)`.
 - "Cerrar Sesión" pasó **adentro** de la tarjeta de perfil, separado por un divisor.
 - El nombre del autor linkea a https://luciano-portafolio.vercel.app/ .
 
+### Backend + MySQL a Railway, se deja Render (25/08)
+Render no tiene MySQL administrado, así que hacía falta un segundo proveedor solo
+para la base. En vez de repartir el hosting entre dos (backend en Render, DB en
+Railway), se consolida todo en Railway: un solo dashboard, una sola factura, y
+backend↔DB por la red interna del proyecto en vez de cruzar internet entre dos
+proveedores.
+
+- **`backend/Dockerfile` reescrito a build de dos etapas.** Antes corría
+  `npx tsx src/server.ts` directo (modo dev, sin compilar). Ahora: una etapa
+  compila TS→JS (`npm run build`), la otra copia solo `dist/` + dependencias de
+  producción (`npm ci --omit=dev`) y corre `node dist/server.js` como usuario
+  `node` (no root). Imagen más chica y arranque sin `tsx` de por medio.
+- **`config.ts` ahora prioriza `PORT` sobre `BACKEND_PORT`.** Railway asigna el
+  puerto por esa variable y le enruta el tráfico ahí; si el server seguía
+  escuchando solo en `BACKEND_PORT` (que no existe fuera de docker-compose), el
+  healthcheck de Railway fallaba y el deploy nunca quedaba arriba.
+- **`backend/railway.json` nuevo**: build por Dockerfile, healthcheck en
+  `/api/health` (reintentos con `ON_FAILURE`).
+- **`scripts/backup-mysql.sh --ejecutar ARCHIVO.sql`**: modo nuevo para correr un
+  `.sql` suelto (sin gzip) contra local o remoto. Hace falta porque Railway no
+  corre `db/init-01.sql` solo al crear la base, a diferencia del
+  `docker-entrypoint-initdb.d` local — hay que cargarlo a mano una vez.
+
+Verificado: `npm run build` compila sin errores; se levantó `dist/server.js` con
+`PORT=5555` y `/api/health` respondió `200` con `db: "up"`.
+
+**Pendiente (pasos en la web de Railway, no se pueden hacer desde acá):**
+- [ ] Crear el servicio **Database → MySQL** en el proyecto de Railway.
+- [ ] Crear el servicio **GitHub Repository** apuntando a este repo, con
+      **Root Directory = `backend`** (monorepo: si no se fija, Railway intenta
+      buildear la raíz entera).
+- [ ] Variables del servicio backend: `DB_HOST`, `DB_PORT`, `DB_USER`,
+      `DB_PASSWORD`, `DB_NAME` referenciando las del plugin MySQL
+      (`${{MySQL.MYSQLHOST}}` etc. desde el picker de variables de Railway) +
+      `JWT_SECRET`, `JWT_REFRESH_SECRET`, `RESEND_API_KEY`, `MAIL_FROM`,
+      `GEMINI_API_KEY`, `APP_TIMEZONE`, `CLIENT_URL=*`. **`PORT` lo pone Railway
+      solo, no hace falta cargarlo.**
+- [ ] Cargar el schema una vez: `./scripts/backup-mysql.sh --remoto --ejecutar
+      db/init-01.sql` con las credenciales públicas que da el plugin MySQL (ojo:
+      el puerto del proxy público **no** es 3306, hay que copiarlo de Railway).
+- [ ] Con el dominio que asigna Railway, reemplazar
+      `https://CAMBIAR-POR-TU-DOMINIO/api` en `eas.json` (perfiles `preview` y
+      `production`).
+
 ### El código de invitación no lo usaba nadie (25/08)
 El flujo tenía una inconsistencia: a quien invitaba se le mostraba un código
 grande para compartir, pero a la persona invitada **la invitación le aparecía
@@ -788,8 +832,9 @@ API 28. Con `http://` las requests fallan con un error de red genérico que pare
 un bug de la app.
 
 **Pendiente antes de poder publicar de verdad:**
-- [ ] **Deployar el backend** con dominio y certificado (Railway / Render / Fly.io
-      / VPS). Es el trabajo real; la config de arriba solo apunta a él.
+- [ ] **Deployar backend + MySQL en Railway** (ver "Backend + MySQL a Railway,
+      se deja Render" arriba para el detalle y los pasos que faltan en la web).
+      Es el trabajo real; la config de arriba solo apunta a él.
 - [ ] Reemplazar `https://CAMBIAR-POR-TU-DOMINIO/api` en los perfiles `preview` y
       `production` de `eas.json`.
 - [ ] **Sistema de migraciones.** `sync({ alter: isDev })` no migra en producción:

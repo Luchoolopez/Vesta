@@ -6,6 +6,7 @@
 #   ./scripts/backup-mysql.sh                 # backup local (contenedor docker)
 #   ./scripts/backup-mysql.sh --remoto        # backup del MySQL de producción
 #   ./scripts/backup-mysql.sh --restaurar ARCHIVO.sql.gz
+#   ./scripts/backup-mysql.sh --remoto --ejecutar db/init-01.sql   # cargar schema
 #
 # Las credenciales salen de las variables de entorno o del .env de la raíz;
 # nunca se pasan por la línea de comandos, porque ahí quedan a la vista de
@@ -34,17 +35,19 @@ DB_PASS="${MYSQL_ROOT_PASSWORD:-rootpass}"
 
 REMOTO=0
 RESTAURAR=""
+EJECUTAR=""
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --remoto)    REMOTO=1; shift ;;
     --restaurar) RESTAURAR="${2:-}"; shift 2 ;;
-    -h|--help)   sed -n '2,14p' "$0" | sed 's/^# \?//'; exit 0 ;;
+    --ejecutar)  EJECUTAR="${2:-}"; shift 2 ;;
+    -h|--help)   sed -n '2,15p' "$0" | sed 's/^# \?//'; exit 0 ;;
     *)           echo "Opción desconocida: $1" >&2; exit 1 ;;
   esac
 done
 
-# En remoto se usan las variables del proveedor (Render, PlanetScale, etc.).
+# En remoto se usan las variables del proveedor (Railway, PlanetScale, etc.).
 if [[ $REMOTO -eq 1 ]]; then
   : "${DB_HOST:?falta DB_HOST para el backup remoto}"
   DB_NOMBRE="${DB_NAME:-$DB_NOMBRE}"
@@ -55,6 +58,26 @@ fi
 # `mysql`/`mysqldump` leen la contraseña de esta variable: así no aparece en
 # `ps` ni queda en el historial.
 export MYSQL_PWD="$DB_PASS"
+
+# ---------------------------------------------------------------------------
+# Ejecutar un .sql suelto (sin gzip) — para cargar db/init-01.sql en una base
+# nueva (Railway, etc. no lo corren solos como el docker-entrypoint local) o
+# para aplicar un ALTER manual puntual.
+# ---------------------------------------------------------------------------
+if [[ -n "$EJECUTAR" ]]; then
+  [[ -f "$EJECUTAR" ]] || { echo "No existe el archivo: $EJECUTAR" >&2; exit 1; }
+
+  echo "▶️  Corriendo $EJECUTAR contra '$DB_NOMBRE'…"
+  if [[ $REMOTO -eq 1 ]]; then
+    mysql -h "$DB_HOST" -P "${DB_PORT:-3306}" -u "$DB_USUARIO" "$DB_NOMBRE" < "$EJECUTAR"
+  else
+    docker exec -i -e MYSQL_PWD="$DB_PASS" "$CONTENEDOR" \
+      mysql -u "$DB_USUARIO" "$DB_NOMBRE" < "$EJECUTAR"
+  fi
+
+  echo "✅ $EJECUTAR aplicado a '$DB_NOMBRE'"
+  exit 0
+fi
 
 # ---------------------------------------------------------------------------
 # Restaurar

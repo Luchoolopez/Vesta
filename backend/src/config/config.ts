@@ -4,7 +4,11 @@ dotenv.config();
 
 export const config = {
   env: process.env.NODE_ENV ?? 'development',
-  port: Number(process.env.BACKEND_PORT ?? 3000),
+  // Railway (y la mayoría de los PaaS) asignan el puerto ellos mismos vía
+  // `PORT` y enrutan el tráfico ahí: si el server escucha en otro puerto, el
+  // healthcheck falla y el deploy nunca queda "up". BACKEND_PORT es el nombre
+  // que usa docker-compose en local, donde no hay ningún PORT externo.
+  port: Number(process.env.PORT ?? process.env.BACKEND_PORT ?? 3000),
 
   db: {
     host: process.env.DB_HOST ?? 'localhost',
