@@ -7,3 +7,5 @@ dist/
 coverage/
 .vscode/
 .idea/
+# Los dumps tienen datos de usuarios: nunca al repo.
+backups/

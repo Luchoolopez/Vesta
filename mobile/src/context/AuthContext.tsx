@@ -14,6 +14,8 @@ interface AuthContextValue {
   signOut: () => Promise<void>;
   /** Guarda los datos personales y actualiza la sesión en memoria. */
   updateProfile: (input: authApi.UpdateMeInput) => Promise<void>;
+  /** Borra la cuenta y cierra la sesión. */
+  deleteAccount: (password: string) => Promise<authApi.ResultadoBorrado>;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -82,13 +84,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(await authApi.updateMe(input));
   }, []);
 
+  const deleteAccount = useCallback(
+    async (password: string) => {
+      const resultado = await authApi.deleteAccount(password);
+      // La cuenta ya no existe: la sesión guardada no sirve para nada.
+      await clearSession();
+      return resultado;
+    },
+    [clearSession],
+  );
+
   const signOut = useCallback(async () => {
     await clearSession();
   }, [clearSession]);
 
   const value = useMemo(
-    () => ({ user, loading, signIn, signUp, signOut, updateProfile }),
-    [user, loading, signIn, signUp, signOut, updateProfile],
+    () => ({ user, loading, signIn, signUp, signOut, updateProfile, deleteAccount }),
+    [user, loading, signIn, signUp, signOut, updateProfile, deleteAccount],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

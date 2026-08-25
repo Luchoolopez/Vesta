@@ -41,3 +41,10 @@ export const resetPasswordSchema = z.object({
 
 export type ForgotPasswordInput = z.infer<typeof forgotPasswordSchema>;
 export type ResetPasswordInput = z.infer<typeof resetPasswordSchema>;
+
+/** Borrar la cuenta pide la contraseña: es irreversible. */
+export const deleteAccountSchema = z.object({
+  password: z.string().min(1, 'Ingresá tu contraseña para confirmar'),
+});
+
+export type DeleteAccountInput = z.infer<typeof deleteAccountSchema>;

@@ -7,6 +7,7 @@ import {
   loginSchema,
   refreshSchema,
   updateMeSchema,
+  deleteAccountSchema,
   forgotPasswordSchema,
   resetPasswordSchema,
 } from '../validations/auth.validation.js';
@@ -32,5 +33,6 @@ router.post(
 
 router.get('/me', authenticate, authController.me);
 router.patch('/me', authenticate, validate(updateMeSchema), authController.updateMe);
+router.delete('/me', authenticate, validate(deleteAccountSchema), authController.deleteAccount);
 
 export default router;

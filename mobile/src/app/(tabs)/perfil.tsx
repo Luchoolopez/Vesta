@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
 import { Linking, Pressable, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
-import { Coffee, History, Mail, Pencil, Users } from 'lucide-react-native';
+import { Coffee, History, Mail, Pencil, TriangleAlert, Users } from 'lucide-react-native';
 import { FormScreen } from '@/components/FormScreen';
-import { ALTO_HEADER, Button, Input, Screen, ScreenHeader, Text } from '@/components/ui';
+import { ALTO_HEADER, BottomSheet, Button, Input, Screen, ScreenHeader, Text } from '@/components/ui';
 import { useHeaderScroll } from '@/hooks/useHeaderScroll';
 import { useHousehold } from '@/hooks/useHousehold';
 import { useMyInvitations } from '@/hooks/useInvitations';
@@ -22,7 +22,7 @@ const CAFECITO_URL = process.env.EXPO_PUBLIC_CAFECITO_URL ?? 'https://cafecito.a
 const PRIVACIDAD_URL = 'https://vesta-privacidad.vercel.app/';
 
 export default function Perfil() {
-  const { user, signOut, updateProfile } = useAuth();
+  const { user, signOut, updateProfile, deleteAccount } = useAuth();
   const { scrolled, scrollProps } = useHeaderScroll();
   const household = useHousehold();
   const misInvitaciones = useMyInvitations();
@@ -43,6 +43,24 @@ export default function Perfil() {
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
+
+  /** Borrar la cuenta: hoja aparte con confirmación por contraseña. */
+  const [borrando, setBorrando] = useState(false);
+  const [passwordBorrar, setPasswordBorrar] = useState('');
+  const [errorBorrar, setErrorBorrar] = useState<string | null>(null);
+  const [borrandoAhora, setBorrandoAhora] = useState(false);
+
+  const onBorrarCuenta = async () => {
+    setErrorBorrar(null);
+    setBorrandoAhora(true);
+    try {
+      await deleteAccount(passwordBorrar);
+      // Al quedar sin sesión, el navegador raíz vuelve solo al onboarding.
+    } catch (err) {
+      setErrorBorrar(err instanceof ApiError ? err.message : 'No pudimos borrar la cuenta');
+      setBorrandoAhora(false);
+    }
+  };
 
   const EMAIL = 'Luchoolopez2810@gmail.com'
   // Los campos siguen al usuario: al entrar y cada vez que se guarda.
@@ -263,9 +281,65 @@ export default function Perfil() {
             >
               <Text style={styles.politicaTexto}>Política de privacidad</Text>
             </Pressable>
+
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => {
+                setPasswordBorrar('');
+                setErrorBorrar(null);
+                setBorrando(true);
+              }}
+              style={({ pressed }) => [styles.politica, pressed && styles.pressed]}
+            >
+              <Text style={styles.borrarCuentaTexto}>Borrar mi cuenta</Text>
+            </Pressable>
           </View>
         </View>
       </FormScreen>
+
+      <BottomSheet
+        visible={borrando}
+        onClose={() => setBorrando(false)}
+        title="Borrar mi cuenta"
+      >
+        <View style={styles.hojaBorrar}>
+          <View style={styles.avisoBorrar}>
+            <TriangleAlert size={sizes.iconMd} color={colors.danger} />
+            <Text style={styles.avisoBorrarTexto}>
+              Esto no se puede deshacer. Se borran tu perfil y tus datos.
+            </Text>
+          </View>
+
+          <Text variant="caption">
+            {(household.data?.members.length ?? 1) > 1
+              ? 'Tu hogar sigue existiendo para el resto de los miembros; vos dejás de verlo.'
+              : 'Como estás sola en tu hogar, también se borran tu despensa, tus listas y tus recetas.'}
+          </Text>
+
+          <Input
+            label="Confirmá con tu contraseña"
+            value={passwordBorrar}
+            onChangeText={setPasswordBorrar}
+            secureToggle
+            autoCapitalize="none"
+          />
+
+          {errorBorrar ? (
+            <Text variant="caption" color={colors.danger}>
+              {errorBorrar}
+            </Text>
+          ) : null}
+
+          <Button
+            title="Borrar mi cuenta"
+            variant="danger"
+            loading={borrandoAhora}
+            disabled={!passwordBorrar}
+            onPress={() => void onBorrarCuenta()}
+          />
+          <Button title="Cancelar" variant="secondary" onPress={() => setBorrando(false)} />
+        </View>
+      </BottomSheet>
     </Screen>
   );
 }
@@ -477,6 +551,30 @@ const styles = StyleSheet.create({
   politica: {
     alignItems: 'center',
     paddingVertical: spacing.md,
+  },
+  borrarCuentaTexto: {
+    fontFamily: fonts.bodyRegular,
+    fontSize: fontSizes.chip,
+    color: colors.danger,
+    textDecorationLine: 'underline',
+  },
+  hojaBorrar: {
+    gap: spacing['3xl'],
+  },
+  avisoBorrar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xl,
+    backgroundColor: '#fee2e2',
+    borderRadius: radii.xl,
+    padding: spacing['3xl'],
+  },
+  avisoBorrarTexto: {
+    flex: 1,
+    fontFamily: fonts.bodySemibold,
+    fontSize: fontSizes.chip,
+    lineHeight: fontSizes.chip * 1.4,
+    color: colors.danger,
   },
   politicaTexto: {
     fontFamily: fonts.bodyRegular,

@@ -1,4 +1,5 @@
 import { createHash, randomBytes } from 'node:crypto';
+import { Op } from 'sequelize';
 import { sequelize, Household, User, Location, PasswordResetToken } from '../models/index.js';
 import { MINUTOS_VIGENCIA_RESET } from '../models/PasswordResetToken.model.js';
 import { enviarMail } from './mail.service.js';
@@ -254,4 +255,64 @@ function mailDeRecuperacion(nombre: string, email: string, codigo: string) {
   `;
 
   return { para: email, asunto: `${codigo} es tu código de Vesta`, html, texto };
+}
+
+export interface ResultadoBorrado {
+  /** Si además se borró el hogar (era la única persona). */
+  hogarBorrado: boolean;
+  /** A quién quedó a cargo del hogar, si hubo que traspasarlo. */
+  nuevoAdministrador: string | null;
+}
+
+/**
+ * Borra la cuenta y todo lo que cuelga de ella.
+ *
+ * Pide la contraseña de nuevo: es irreversible y no puede pasar por tocar un
+ * botón sin querer.
+ *
+ * Qué pasa con el hogar:
+ *  - Si era la única persona, se borra el hogar entero (la despensa, las listas
+ *    y las recetas se van en cascada). No tendría sentido dejarlos sin dueño.
+ *  - Si quedan otras y la que se va administraba, el rol pasa a la persona más
+ *    antigua: si no, el hogar quedaría sin nadie que pueda invitar ni sacar
+ *    miembros.
+ *
+ * El historial de movimientos NO se borra: `activity_logs.user_id` queda en NULL
+ * pero conserva el nombre, así el resto del hogar no pierde el registro de lo
+ * que pasó con su despensa.
+ */
+export async function deleteAccount(userId: number, password: string): Promise<ResultadoBorrado> {
+  const user = await User.findByPk(userId);
+  if (!user) throw AppError.unauthorized('Usuario no encontrado');
+
+  const ok = await comparePassword(password, user.passwordHash);
+  if (!ok) throw AppError.unauthorized('La contraseña no es correcta');
+
+  return sequelize.transaction(async (t) => {
+    const householdId = user.householdId;
+
+    const otros = await User.findAll({
+      where: { householdId, id: { [Op.ne]: userId } },
+      order: [['createdAt', 'ASC']],
+      transaction: t,
+    });
+
+    let nuevoAdministrador: string | null = null;
+
+    if (otros.length > 0 && user.rolHogar === 'owner') {
+      const heredero = otros[0];
+      await heredero.update({ rolHogar: 'owner' }, { transaction: t });
+      nuevoAdministrador = heredero.nombre;
+    }
+
+    await user.destroy({ transaction: t });
+
+    // Sin gente adentro, el hogar y su despensa no le sirven a nadie.
+    if (otros.length === 0) {
+      await Household.destroy({ where: { id: householdId }, transaction: t });
+      return { hogarBorrado: true, nuevoAdministrador: null };
+    }
+
+    return { hogarBorrado: false, nuevoAdministrador };
+  });
 }

@@ -10,7 +10,7 @@ import {
 import { colors, fonts, fontSizes, radii, shadows, sizes, spacing } from '@/theme';
 import { Text } from './Text';
 
-export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'accent';
+export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'accent' | 'danger';
 
 export type ButtonProps = Omit<PressableProps, 'style' | 'children'> & {
   title: string;
@@ -36,7 +36,7 @@ export function Button({
   style,
   ...rest
 }: ButtonProps) {
-  const sobreColor = variant === 'primary' || variant === 'accent';
+  const sobreColor = variant === 'primary' || variant === 'accent' || variant === 'danger';
   const isDisabled = disabled || loading;
 
   return (
@@ -94,6 +94,10 @@ const styles = StyleSheet.create({
   accent: {
     backgroundColor: colors.accent,
     ...shadows.accentButton,
+  },
+  /** Acciones destructivas e irreversibles (borrar la cuenta). */
+  danger: {
+    backgroundColor: colors.danger,
   },
   pressed: {
     opacity: 0.85,

@@ -64,6 +64,16 @@ export function resetPassword(codigo: string, password: string) {
   });
 }
 
+export interface ResultadoBorrado {
+  hogarBorrado: boolean;
+  nuevoAdministrador: string | null;
+}
+
+/** Borra la cuenta. Pide la contraseña porque es irreversible. */
+export function deleteAccount(password: string) {
+  return api<ResultadoBorrado>('/auth/me', { method: 'DELETE', body: { password } });
+}
+
 /** Usuario autenticado; sirve para restaurar la sesión al abrir la app. */
 export function me() {
   return api<User>('/auth/me');

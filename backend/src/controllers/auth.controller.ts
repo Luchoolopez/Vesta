@@ -34,3 +34,7 @@ export const resetPassword = asyncHandler(async (req, res) => {
   await authService.resetPassword(req.body);
   res.json({ mensaje: 'Contraseña actualizada' });
 });
+
+export const deleteAccount = asyncHandler(async (req, res) => {
+  res.json(await authService.deleteAccount(req.auth!.userId, req.body.password));
+});

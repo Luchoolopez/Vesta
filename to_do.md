@@ -519,7 +519,28 @@ un helper `parseId` en `utils/` y reemplazar los `Number(req.params.id)`.
 - "Cerrar Sesión" pasó **adentro** de la tarjeta de perfil, separado por un divisor.
 - El nombre del autor linkea a https://luciano-portafolio.vercel.app/ .
 
-### Volver al hogar propio + historial + ícono (23/08)
+### Borrado de cuenta + backups (25/08)
+- **`DELETE /api/auth/me`** con confirmación por contraseña, y la hoja en el
+  perfil. Era el bloqueante duro de Google Play: una app que deja crear cuenta
+  tiene que dejar borrarla desde adentro.
+- Qué pasa con el hogar al borrarse:
+  - Última persona → se borra el hogar entero (despensa, listas y recetas se van
+    en cascada). No tendría sentido dejarlos sin dueño.
+  - Quedan otras y se va quien administra → el rol pasa a la más antigua. Si no,
+    el hogar quedaría sin nadie que pueda invitar ni sacar miembros.
+  - **El historial de movimientos NO se borra**: `activity_logs.user_id` queda en
+    NULL pero conserva el nombre, así el resto no pierde el registro de su
+    despensa. 7 tests.
+- **`scripts/backup-mysql.sh`**: dump comprimido, local o remoto (`--remoto`),
+  con restauración (`--restaurar`) que pide escribir el nombre de la base.
+  Retiene 14 días. `backups/` va al .gitignore: un dump tiene datos de usuarios.
+  - Dos cosas que salieron de probarlo: con `set -e` a secas, un dump fallido
+    cortaba el script antes de los chequeos y **dejaba un .gz de 20 bytes que
+    parecía un backup válido**; y la contraseña iba por `-p` en la línea de
+    comandos, visible en `ps`. Ahora se atrapa el error y se borra el archivo, y
+    la contraseña viaja por `MYSQL_PWD` dentro del contenedor.
+
+### Volver al hogar propio + historial + ícono (25/08)
 - **Salir del hogar devuelve la despensa propia.** Antes, a quien sacaban le
   creaban un hogar vacío y el suyo quedaba huérfano para siempre. Ahora `users`
   guarda `household_origen_id` (se llena al aceptar la invitación) y al salir
