@@ -545,23 +545,41 @@ proveedores.
 Verificado: `npm run build` compila sin errores; se levantó `dist/server.js` con
 `PORT=5555` y `/api/health` respondió `200` con `db: "up"`.
 
-**Pendiente (pasos en la web de Railway, no se pueden hacer desde acá):**
-- [ ] Crear el servicio **Database → MySQL** en el proyecto de Railway.
-- [ ] Crear el servicio **GitHub Repository** apuntando a este repo, con
-      **Root Directory = `backend`** (monorepo: si no se fija, Railway intenta
-      buildear la raíz entera).
-- [ ] Variables del servicio backend: `DB_HOST`, `DB_PORT`, `DB_USER`,
-      `DB_PASSWORD`, `DB_NAME` referenciando las del plugin MySQL
-      (`${{MySQL.MYSQLHOST}}` etc. desde el picker de variables de Railway) +
-      `JWT_SECRET`, `JWT_REFRESH_SECRET`, `RESEND_API_KEY`, `MAIL_FROM`,
-      `GEMINI_API_KEY`, `APP_TIMEZONE`, `CLIENT_URL=*`. **`PORT` lo pone Railway
-      solo, no hace falta cargarlo.**
-- [ ] Cargar el schema una vez: `./scripts/backup-mysql.sh --remoto --ejecutar
-      db/init-01.sql` con las credenciales públicas que da el plugin MySQL (ojo:
-      el puerto del proxy público **no** es 3306, hay que copiarlo de Railway).
-- [ ] Con el dominio que asigna Railway, reemplazar
-      `https://CAMBIAR-POR-TU-DOMINIO/api` en `eas.json` (perfiles `preview` y
-      `production`).
+**Deployado y verificado (25/08).** Dos bugs reales en el camino, ninguno del
+lado de MySQL — el plugin de Railway no necesita ninguna config, se crea
+funcionando solo:
+
+- **Faltaba `Root Directory = backend`.** Se había puesto el `Dockerfile Path`
+  (`/backend/Dockerfile`) pero no el Root Directory, y son cosas distintas: el
+  primero solo le dice a Railway *dónde está* el archivo, el segundo define el
+  **contexto del build** (de dónde salen los `COPY`). Sin el Root Directory el
+  contexto era la raíz del repo, que no tiene `package.json` →
+  `npm ci` fallaba con `EUSAGE` a los 7 segundos. Con `Root Directory = backend`
+  buildeó bien.
+- **`DB_NAME`, `DB_USER` y `DB_PASSWORD` resolvían a `""` en silencio.** Al
+  armar las referencias con el picker de Railway (`{{` → elegir servicio →
+  variable), tres veces el valor quedó guardado **sin el prefijo del
+  servicio** — `${{MYSQL_ROOT_PASSWORD}}` en vez de
+  `${{MySQL.MYSQL_ROOT_PASSWORD}}`. Sin el prefijo, Railway busca esa variable
+  *dentro del propio Vesta* (donde no existe) y la resuelve como string vacío,
+  sin error visible en ningún lado. Como `config.ts` usa `??` (no chequea
+  string vacío), el server arrancaba igual pero con usuario/contraseña/base
+  vacíos — `/api/health` respondía `200` con `db: "down"` y **sin ningún log**,
+  porque el `console.warn` de `connectDatabase()` solo corre en dev. Se
+  encontró revisando el valor *resuelto* de cada variable una por una en la
+  pestaña Variables (mostraba `<empty string>`, no un error).
+- **Schema cargado por túnel, no por acceso público.** En vez de exponer MySQL
+  a internet (`Add Public Access`, que Railway cobra como egress y expone la
+  base a cualquiera con el connection string), se usó
+  `railway connect MySQL` — abre un túnel SSH cifrado sin exponer nada — y una
+  vez en el prompt, `source db/init-01.sql;`. Hizo falta instalar el cliente
+  `mysql` local y generar una clave SSH (`ssh-keygen -t ed25519`) la primera
+  vez.
+- `eas.json` (`preview` y `production`) actualizado con el dominio real:
+  `https://vesta-production-6f48.up.railway.app/api`.
+
+Verificado end-to-end: `/api/health` → `{"db": "up"}`; `SHOW TABLES;` → 12/12
+tablas esperadas.
 
 ### El código de invitación no lo usaba nadie (25/08)
 El flujo tenía una inconsistencia: a quien invitaba se le mostraba un código
@@ -832,18 +850,17 @@ API 28. Con `http://` las requests fallan con un error de red genérico que pare
 un bug de la app.
 
 **Pendiente antes de poder publicar de verdad:**
-- [ ] **Deployar backend + MySQL en Railway** (ver "Backend + MySQL a Railway,
-      se deja Render" arriba para el detalle y los pasos que faltan en la web).
-      Es el trabajo real; la config de arriba solo apunta a él.
-- [ ] Reemplazar `https://CAMBIAR-POR-TU-DOMINIO/api` en los perfiles `preview` y
-      `production` de `eas.json`.
+- [x] ~~Deployar backend + MySQL en Railway~~ y reemplazar el placeholder en
+      `eas.json` — ver "Backend + MySQL a Railway, se deja Render" arriba.
+- [x] ~~Cambiar `JWT_SECRET` y `JWT_REFRESH_SECRET` de los valores de ejemplo~~
+      — se generaron random para el Railway. (El `.env` local sigue con los de
+      ejemplo a propósito, ahí no importa.)
 - [ ] **Sistema de migraciones.** `sync({ alter: isDev })` no migra en producción:
       solo hace `CREATE TABLE IF NOT EXISTS`. Hace falta `umzug` o
       `sequelize-cli` (la tabla `_migrations` de `db/init-01.sql` parece pensada
       para eso pero está sin usar). El backfill de `list_id` está hecho a mano
       dentro de `syncModels()`.
 - [ ] `CLIENT_URL=*` en CORS → restringir al dominio real.
-- [ ] Cambiar `JWT_SECRET` y `JWT_REFRESH_SECRET` de los valores de ejemplo.
 - [ ] Cuenta de Google Play Developer (pago único de USD 25).
 
 ---

@@ -17,7 +17,7 @@
         "buildType": "apk"
       },
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://CAMBIAR-POR-TU-DOMINIO/api"
+        "EXPO_PUBLIC_API_URL": "https://vesta-production-6f48.up.railway.app/api"
       }
     },
     "production": {
@@ -26,7 +26,7 @@
         "buildType": "app-bundle"
       },
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://CAMBIAR-POR-TU-DOMINIO/api"
+        "EXPO_PUBLIC_API_URL": "https://vesta-production-6f48.up.railway.app/api"
       }
     }
   },

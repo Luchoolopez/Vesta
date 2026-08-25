@@ -9,3 +9,4 @@ coverage/
 .idea/
 # Los dumps tienen datos de usuarios: nunca al repo.
 backups/
+.vercel
