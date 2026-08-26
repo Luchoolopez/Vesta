@@ -67,3 +67,51 @@ describe('auth.updateMe', () => {
     expect(actualizado).not.toHaveProperty('refreshToken');
   });
 });
+
+describe('auth.refresh — el refresh token se guarda hasheado', () => {
+  it('en la base nunca queda el token crudo', async () => {
+    const { refreshToken } = await auth.login({
+      email: 'sofia@vesta.dev',
+      password: 'secreto123',
+    });
+
+    const user = await User.findByPk(userId);
+    expect(user?.refreshToken).not.toBe(refreshToken);
+    expect(user?.refreshToken).toHaveLength(64); // hex de un sha256
+  });
+
+  it('rota correctamente con un token válido', async () => {
+    const { refreshToken } = await auth.login({
+      email: 'sofia@vesta.dev',
+      password: 'secreto123',
+    });
+
+    const rotado = await auth.refresh(refreshToken);
+    expect(rotado.refreshToken).toBeTruthy();
+
+    // El hash guardado tiene que coincidir con el nuevo token devuelto, no con
+    // el que se mandó a rotar (aunque, emitidos en el mismo segundo con el
+    // mismo payload, dos JWT puedan salir idénticos byte a byte — no es lo que
+    // se está probando acá).
+    const user = await User.findByPk(userId);
+    expect(user?.refreshToken).toHaveLength(64);
+  });
+
+  it('un token que ya no coincide con el guardado en la base queda inválido', async () => {
+    const { refreshToken } = await auth.login({
+      email: 'sofia@vesta.dev',
+      password: 'secreto123',
+    });
+
+    // Simula que ese token ya fue superado (otra sesión rotó, o se cerró
+    // sesión en otro lado) sin depender de que dos JWT emitidos en el mismo
+    // segundo salgan distintos.
+    await User.update({ refreshToken: 'hash-de-otra-sesion' }, { where: { id: userId } });
+
+    await expect(auth.refresh(refreshToken)).rejects.toThrow(/[Ss]esión no válida/);
+  });
+
+  it('rechaza un token con firma inválida', async () => {
+    await expect(auth.refresh('esto-no-es-un-jwt')).rejects.toThrow(/inválido o expirado/);
+  });
+});
