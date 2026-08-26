@@ -29,6 +29,24 @@ export const aiSuggestLimiter = rateLimit({
 });
 
 /**
+ * Freno a fuerza bruta en el login. Keyed por IP + email: alguien probando
+ * contraseñas contra una cuenta puntual se frena rápido, sin bloquear a otras
+ * personas que comparten la misma IP (red hogareña, NAT de oficina, etc.).
+ */
+export const loginLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 10,
+  standardHeaders: true,
+  legacyHeaders: false,
+  keyGenerator: (req: Request) => `${req.ip}:${String(req.body?.email ?? '').toLowerCase()}`,
+  handler: (_req, res) => {
+    res.status(429).json({
+      error: 'Demasiados intentos. Esperá unos minutos y volvé a probar.',
+    });
+  },
+});
+
+/**
  * Limiter de recuperación de contraseña, keyed por IP.
  *
  * Cada pedido manda un mail: sin tope, alguien puede quemar la cuota de Resend

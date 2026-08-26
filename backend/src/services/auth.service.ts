@@ -90,7 +90,7 @@ export async function register(input: RegisterInput) {
     );
 
     const tokens = issueTokens(user);
-    user.refreshToken = tokens.refreshToken;
+    user.refreshToken = hashToken(tokens.refreshToken);
     await user.save({ transaction: t });
 
     return { user: toPublic(user), ...tokens };
@@ -107,7 +107,7 @@ export async function login(input: LoginInput) {
   if (!ok) throw AppError.unauthorized('Credenciales inválidas');
 
   const tokens = issueTokens(user);
-  user.refreshToken = tokens.refreshToken;
+  user.refreshToken = hashToken(tokens.refreshToken);
   await user.save();
 
   return { user: toPublic(user), ...tokens };
@@ -123,12 +123,12 @@ export async function refresh(refreshToken: string) {
   }
 
   const user = await User.findByPk(payload.sub);
-  if (!user || user.refreshToken !== refreshToken) {
+  if (!user || user.refreshToken !== hashToken(refreshToken)) {
     throw AppError.unauthorized('Sesión no válida, iniciá sesión de nuevo');
   }
 
   const tokens = issueTokens(user);
-  user.refreshToken = tokens.refreshToken;
+  user.refreshToken = hashToken(tokens.refreshToken);
   await user.save();
 
   return { user: toPublic(user), ...tokens };
@@ -166,6 +166,15 @@ function generarCodigo(): string {
 /** El código viaja por mail; en la base solo queda su hash. */
 function hashCodigo(codigo: string): string {
   return createHash('sha256').update(codigo.trim().toUpperCase()).digest('hex');
+}
+
+/**
+ * El refresh token se guarda hasheado, igual que el código de reset: si se
+ * filtra la base (dump sin cifrar, backup expuesto), lo que se lleva no sirve
+ * para armar una sesión.
+ */
+function hashToken(token: string): string {
+  return createHash('sha256').update(token).digest('hex');
 }
 
 /**

@@ -11,12 +11,12 @@ import {
   forgotPasswordSchema,
   resetPasswordSchema,
 } from '../validations/auth.validation.js';
-import { passwordResetLimiter } from '../config/rateLimit.js';
+import { passwordResetLimiter, loginLimiter } from '../config/rateLimit.js';
 
 const router = Router();
 
 router.post('/register', validate(registerSchema), authController.register);
-router.post('/login', validate(loginSchema), authController.login);
+router.post('/login', loginLimiter, validate(loginSchema), authController.login);
 router.post('/refresh', validate(refreshSchema), authController.refresh);
 router.post(
   '/forgot-password',

@@ -519,6 +519,40 @@ un helper `parseId` en `utils/` y reemplazar los `Number(req.params.id)`.
 - "Cerrar Sesión" pasó **adentro** de la tarjeta de perfil, separado por un divisor.
 - El nombre del autor linkea a https://luciano-portafolio.vercel.app/ .
 
+### Auditoría de seguridad — 3 arreglos (26/08)
+El usuario pasó un `audit_report.md` (revisión externa del backend/frontend).
+Por pedido explícito **no se tocó** lo de API keys en `.env` ni el CORS
+abierto (`CLIENT_URL=*`) — quedan afuera a propósito. Del resto:
+
+- **Rate limiter en `/auth/login`** (`config/rateLimit.ts`, `routes/auth.ts`):
+  10 intentos / 15 min, keyed por IP+email — así frena fuerza bruta contra una
+  cuenta puntual sin bloquear a otras personas de la misma IP (red hogareña).
+- **Guardrail de JWT secrets en producción** (`config/config.ts`): si
+  `NODE_ENV=production` arranca con un secret que matchea un patrón de
+  placeholder (`cambiar`, `dev_secret`, etc.), revienta al boot en vez de
+  arrancar con tokens forjables. Verificado en ambas direcciones con un
+  chequeo aislado (revienta con placeholder, no revienta con secret random).
+- **Refresh token hasheado en la DB** (`auth.service.ts`): mismo patrón
+  SHA-256 que ya se usaba para el código de reset de contraseña. Si se filtra
+  un dump de la base, el refresh token guardado no sirve para armar sesiones.
+
+Al escribir los tests de esto salió un detalle preexistente (no introducido
+acá): dos JWT emitidos con el mismo payload dentro del mismo segundo (`iat`
+tiene resolución de 1s) salen **byte-idénticos** — un test que asumía "rotar
+siempre da un token distinto" fallaba de forma intermitente por eso. No es un
+problema real (dos sesiones humanas nunca refrescan en el mismo instante), así
+que se ajustó el test para no depender del timing en vez de tocar la emisión
+de tokens.
+
+Ítems del audit que se evaluaron y se dejaron afuera a propósito: password
+policy más estricta (el propio audit lo marca como opcional, es más una
+decisión de producto que un bug) y mover el email de soporte hardcodeado a
+una constante (cosmético). El de `ScrollView`→`FlatList` en listas largas es
+real pero más grande — queda como tarea aparte.
+
+Verificado: `npx tsc --noEmit` limpio, suite completa 117/117 (2 skip, sin
+cambios) — 4 tests nuevos para el refresh token.
+
 ### Backend + MySQL a Railway, se deja Render (25/08)
 Render no tiene MySQL administrado, así que hacía falta un segundo proveedor solo
 para la base. En vez de repartir el hosting entre dos (backend en Render, DB en

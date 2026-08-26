@@ -65,3 +65,23 @@ export const config = {
 } as const;
 
 export const isDev = config.env === 'development';
+
+/**
+ * En producción, arrancar con un JWT secret de ejemplo equivale a firmar
+ * tokens que cualquiera puede forjar leyendo este mismo archivo. Falla al
+ * boot en vez de arrancar igual: el síntoma de dejarlo pasar sería "cualquiera
+ * puede loguearse como cualquiera", carísimo de detectar después del hecho.
+ */
+if (config.env === 'production') {
+  const PLACEHOLDER_PATTERN = /cambiar|dev_secret|dev_refresh|change_me/i;
+  if (
+    PLACEHOLDER_PATTERN.test(config.jwt.secret) ||
+    PLACEHOLDER_PATTERN.test(config.jwt.refreshSecret)
+  ) {
+    throw new Error(
+      'JWT_SECRET / JWT_REFRESH_SECRET tienen valores de ejemplo. Generá secrets ' +
+        'random antes de arrancar en producción: ' +
+        `node -e "console.log(require('crypto').randomBytes(64).toString('hex'))"`,
+    );
+  }
+}
