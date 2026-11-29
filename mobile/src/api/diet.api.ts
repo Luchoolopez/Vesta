@@ -1,0 +1,140 @@
+import { api } from './client';
+
+export type Sexo = 'masculino' | 'femenino' | 'otro';
+export type Actividad = 'sedentaria' | 'ligera' | 'moderada' | 'intensa';
+export type Objetivo = 'bajar' | 'mantener' | 'subir';
+export type Momento = 'desayuno' | 'almuerzo' | 'merienda' | 'cena';
+
+/** Lo que se completa en el cuestionario. */
+export interface NutritionProfileInput {
+  sexo: Sexo;
+  edad: number;
+  alturaCm: number;
+  pesoKg: number;
+  actividad: Actividad;
+  objetivo: Objetivo;
+  comidasPorDia: 3 | 4;
+  noLeGustan: string[];
+  restricciones: string[];
+}
+
+export interface NutritionProfile extends NutritionProfileInput {
+  id: number;
+  caloriasObjetivo: number;
+  /** Cómo se llegó a las calorías (lo calcula el backend, no la IA). */
+  calculo: {
+    calorias: number;
+    mantenimiento: number;
+    proteinasG: number;
+    imc: number;
+    objetivoAplicado: Objetivo;
+    /** Si se cambió el objetivo pedido (menor de edad, bajo peso), el porqué. */
+    aviso: string | null;
+  };
+}
+
+/** Comida en el calendario (sin ingredientes ni pasos: eso va en el detalle). */
+export interface PlanMeal {
+  id: number;
+  /** 0 = lunes … 6 = domingo. */
+  dia: number;
+  momento: Momento;
+  titulo: string;
+  descripcion: string | null;
+  calorias: number;
+  proteinasG: number;
+  carbohidratosG: number;
+  grasasG: number;
+  tiempoMinutos: number | null;
+  completada: boolean;
+  ingredientesTotal: number;
+  ingredientesFaltantes: number;
+}
+
+export interface MealPlan {
+  id: number;
+  /** Lunes de la semana del plan (`YYYY-MM-DD`). */
+  semanaInicio: string;
+  caloriasObjetivo: number;
+  /** false si el plan es de una semana que ya pasó. */
+  vigente: boolean;
+  /** Índice de hoy (0-6) si el plan es de esta semana. */
+  hoy: number | null;
+  /** Ingredientes distintos que faltan comprar para toda la semana. */
+  faltantes: number;
+  comidas: PlanMeal[];
+}
+
+export interface MealIngredient {
+  nombre: string;
+  cantidad: number;
+  unidad: string;
+  cantidadTexto: string;
+  disponible: boolean;
+}
+
+/** Detalle de una comida: con ingredientes y, si ya se pidió, la receta. */
+export interface MealDetail extends Omit<PlanMeal, 'ingredientesTotal' | 'ingredientesFaltantes'> {
+  ingredientes: MealIngredient[];
+  /** null hasta que se pide la receta a la IA. */
+  pasos: string[] | null;
+}
+
+export interface PlanFaltante {
+  nombre: string;
+  cantidadTexto: string;
+  comidas: number;
+  /** Ya está pendiente en alguna lista de compras. */
+  enLista: boolean;
+  /** Texto con el que se manda a la lista. */
+  textoLista: string;
+}
+
+// ===== Perfil =====
+
+/** null si la persona todavía no hizo el cuestionario. */
+export function getNutritionProfile() {
+  return api<NutritionProfile | null>('/diet/profile');
+}
+
+export function saveNutritionProfile(input: NutritionProfileInput) {
+  return api<NutritionProfile>('/diet/profile', { method: 'PUT', body: input });
+}
+
+// ===== Plan =====
+
+/** null si todavía no se generó ningún plan. */
+export function getMealPlan() {
+  return api<MealPlan | null>('/diet/plan');
+}
+
+/** Pide un plan nuevo a la IA. Tarda (puede ser más de 20 s) y está limitado por hora. */
+export function generateMealPlan() {
+  return api<MealPlan>('/diet/plan/generate', { method: 'POST' });
+}
+
+export function getPlanShopping() {
+  return api<{ faltantes: PlanFaltante[] }>('/diet/plan/shopping');
+}
+
+export function addPlanShopping(listId: number, nombres: string[]) {
+  return api<{ agregados: number; lista: { id: number; nombre: string } }>('/diet/plan/shopping', {
+    method: 'POST',
+    body: { listId, nombres },
+  });
+}
+
+// ===== Comidas =====
+
+export function getMeal(id: number) {
+  return api<MealDetail>(`/diet/meals/${id}`);
+}
+
+/** Pide la receta (pasos) de una comida a la IA; si ya la tenía, la devuelve. */
+export function generateMealSteps(id: number) {
+  return api<MealDetail>(`/diet/meals/${id}/steps`, { method: 'POST' });
+}
+
+export function setMealDone(id: number, completada: boolean) {
+  return api<MealDetail>(`/diet/meals/${id}`, { method: 'PATCH', body: { completada } });
+}

@@ -1,12 +1,23 @@
 import { useEffect, useState } from 'react';
 import { Linking, Pressable, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
-import { Coffee, History, KeyRound, Mail, Pencil, TriangleAlert, Users } from 'lucide-react-native';
+import {
+  Coffee,
+  History,
+  KeyRound,
+  Mail,
+  Pencil,
+  Salad,
+  TriangleAlert,
+  Users,
+} from 'lucide-react-native';
 import { FormScreen } from '@/components/FormScreen';
 import { ALTO_HEADER, BottomSheet, Button, Input, Screen, ScreenHeader, Text } from '@/components/ui';
 import { useHeaderScroll } from '@/hooks/useHeaderScroll';
 import { useHousehold } from '@/hooks/useHousehold';
 import { useMyInvitations } from '@/hooks/useInvitations';
+import { useNutritionProfile } from '@/hooks/useDiet';
+import { OBJETIVO_LABEL, formatearKcal } from '@/utils/dieta';
 import { useAuth } from '@/context/AuthContext';
 import { ApiError } from '@/api/client';
 import { calcularCambiosPerfil, iniciales } from '@/utils/perfil';
@@ -26,6 +37,7 @@ export default function Perfil() {
   const { scrolled, scrollProps } = useHeaderScroll();
   const household = useHousehold();
   const misInvitaciones = useMyInvitations();
+  const dieta = useNutritionProfile();
 
   /** Invitación que le llegó a esta persona y todavía no resolvió. */
   const invitacionPendiente = misInvitaciones.data?.[0] ?? null;
@@ -247,6 +259,24 @@ export default function Perfil() {
           <View style={styles.invitacionTexto}>
             <Text style={styles.invitacionTitulo}>Historial de movimientos</Text>
             <Text variant="caption">Quién agregó, consumió o compró cada cosa</Text>
+          </View>
+        </Pressable>
+
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => router.push('/configurar-dieta')}
+          style={({ pressed }) => [styles.hogar, pressed && styles.pressed]}
+        >
+          <View style={styles.hogarIcono}>
+            <Salad size={sizes.iconMd} color={colors.brand} />
+          </View>
+          <View style={styles.invitacionTexto}>
+            <Text style={styles.invitacionTitulo}>Plan de alimentación</Text>
+            <Text variant="caption">
+              {dieta.data
+                ? `${OBJETIVO_LABEL[dieta.data.objetivo]} · ${formatearKcal(dieta.data.caloriasObjetivo)} kcal/día`
+                : 'Armá tu dieta semanal en un minuto'}
+            </Text>
           </View>
         </Pressable>
 

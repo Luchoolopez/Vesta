@@ -372,7 +372,38 @@ POST   /api/recipes/suggest            recetas con IA (limiter dedicado: 5/h)
 GET    /api/recipes                    recetas guardadas
 
 GET    /api/alerts                     alertas derivadas + tip del día
+
+GET    /api/diet/profile               perfil nutricional (null si no hizo el cuestionario)
+PUT    /api/diet/profile               crear/editar perfil → recalcula calorías
+GET    /api/diet/plan                  plan semanal + faltantes por comida (null si no hay)
+POST   /api/diet/plan/generate         arma la semana con IA (limiter: 3/h por persona)
+GET    /api/diet/plan/shopping         qué falta comprar (semana sumada vs despensa)
+POST   /api/diet/plan/shopping         pasa faltantes elegidos a una lista
+GET    /api/diet/meals/:id             detalle de una comida
+PATCH  /api/diet/meals/:id             seguimiento: { completada }
+POST   /api/diet/meals/:id/steps       receta paso a paso con IA (solo la 1ª vez; 40/h)
 ```
+
+### Dieta / plan semanal
+
+- **Por usuario, no por hogar** (`nutrition_profiles`, `meal_plans`,
+  `meal_plan_meals`): la despensa se comparte, la dieta no. El stock se cruza
+  con el hogar en el que esté la persona al leer.
+- **Calorías las calcula el backend** (`utils/nutricion.ts`, Mifflin-St Jeor ×
+  actividad, −20% tope 600 para bajar, +12% tope 450 para subir, piso 1200/1500).
+  A menores de 18 o con IMC < 18.5 no se les arma déficit. La IA recibe el número.
+- **Generación en dos tandas en paralelo** (lun-jue y vie-dom), timeout 35 s por
+  tanda: medido, una tanda tarda 9-21 s y a veces Gemini cuelga un pedido; en una
+  sola llamada con 4 comidas/día tardaba ~2 min. Se valida que estén todas las
+  comidas (día × momento) o se reintenta. El plan anterior se borra recién cuando
+  el nuevo llegó bien.
+- **Pasos bajo demanda**: el plan trae ingredientes con cantidad pero no pasos;
+  se piden al abrir cada comida y se guardan.
+- **Semana**: lunes a viernes arma la semana en curso; sábado y domingo, la que
+  viene. Se guarda solo el último plan.
+- **Compras**: suma cantidades de la semana por ingrediente (singular/plural
+  unificado en `utils/ingredientes.ts`), descarta despensa y básicos (sal, agua,
+  pimienta) y marca lo que ya está pendiente en alguna lista.
 
 ### Paginación y filtros (convención)
 `GET /api/pantry` y `GET /api/products` **siempre** paginan (un hogar puede tener

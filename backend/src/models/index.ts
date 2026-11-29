@@ -13,6 +13,9 @@ import { ShoppingList } from './ShoppingList.model.js';
 import { ShoppingListItem } from './ShoppingListItem.model.js';
 import { ConsumptionLog } from './ConsumptionLog.model.js';
 import { Recipe } from './Recipe.model.js';
+import { NutritionProfile } from './NutritionProfile.model.js';
+import { MealPlan } from './MealPlan.model.js';
+import { MealPlanMeal } from './MealPlanMeal.model.js';
 
 // ===== Asociaciones =====
 Household.hasMany(User, { foreignKey: 'householdId', as: 'members', onDelete: 'CASCADE' });
@@ -94,6 +97,20 @@ ActivityLog.belongsTo(User, { foreignKey: 'userId', as: 'user' });
 
 Household.hasMany(Recipe, { foreignKey: 'householdId', as: 'recipes', onDelete: 'CASCADE' });
 Recipe.belongsTo(Household, { foreignKey: 'householdId', as: 'household' });
+
+// Dieta: es de cada persona, no del hogar. Si la cuenta se borra, se va todo.
+User.hasOne(NutritionProfile, {
+  foreignKey: 'userId',
+  as: 'nutritionProfile',
+  onDelete: 'CASCADE',
+});
+NutritionProfile.belongsTo(User, { foreignKey: 'userId', as: 'user' });
+
+User.hasMany(MealPlan, { foreignKey: 'userId', as: 'mealPlans', onDelete: 'CASCADE' });
+MealPlan.belongsTo(User, { foreignKey: 'userId', as: 'user' });
+
+MealPlan.hasMany(MealPlanMeal, { foreignKey: 'planId', as: 'comidas', onDelete: 'CASCADE' });
+MealPlanMeal.belongsTo(MealPlan, { foreignKey: 'planId', as: 'plan' });
 
 /**
  * Reparte los ítems sueltos en una lista, para las bases que se crearon cuando
@@ -185,4 +202,7 @@ export {
   ShoppingListItem,
   ConsumptionLog,
   Recipe,
+  NutritionProfile,
+  MealPlan,
+  MealPlanMeal,
 };

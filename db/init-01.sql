@@ -294,4 +294,72 @@ CREATE TABLE IF NOT EXISTS activity_logs (
     REFERENCES users (id) ON DELETE SET NULL ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
+-- ------------------------------------------------------------
+-- Dieta: perfil nutricional (uno por persona, no por hogar)
+-- `calorias_objetivo` lo calcula el backend (Mifflin-St Jeor), no la IA.
+-- ------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS nutrition_profiles (
+  id                 INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  user_id            INT UNSIGNED NOT NULL,
+  sexo               ENUM('masculino','femenino','otro') NOT NULL,
+  edad               INT NOT NULL,
+  altura_cm          INT NOT NULL,
+  peso_kg            DECIMAL(5,1) NOT NULL,
+  actividad          ENUM('sedentaria','ligera','moderada','intensa') NOT NULL,
+  objetivo           ENUM('bajar','mantener','subir') NOT NULL,
+  comidas_por_dia    INT NOT NULL DEFAULT 3,
+  no_le_gustan       JSON NOT NULL,
+  restricciones      JSON NOT NULL,
+  calorias_objetivo  INT NOT NULL,
+  created_at         DATETIME NULL,
+  updated_at         DATETIME NULL,
+  PRIMARY KEY (id),
+  UNIQUE KEY uniq_nutrition_profiles_user (user_id),
+  CONSTRAINT fk_nutrition_profiles_user FOREIGN KEY (user_id)
+    REFERENCES users (id) ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+-- ------------------------------------------------------------
+-- Dieta: plan semanal (se guarda solo el último de cada persona)
+-- ------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS meal_plans (
+  id                 INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  user_id            INT UNSIGNED NOT NULL,
+  semana_inicio      DATE NOT NULL,
+  calorias_objetivo  INT NOT NULL,
+  created_at         DATETIME NULL,
+  updated_at         DATETIME NULL,
+  PRIMARY KEY (id),
+  KEY idx_meal_plans_user (user_id),
+  CONSTRAINT fk_meal_plans_user FOREIGN KEY (user_id)
+    REFERENCES users (id) ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+-- ------------------------------------------------------------
+-- Dieta: comidas del plan. `dia` 0 = lunes ... 6 = domingo.
+-- `pasos` arranca NULL: la receta se pide a la IA al abrir la comida.
+-- ------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS meal_plan_meals (
+  id               INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  plan_id          INT UNSIGNED NOT NULL,
+  dia              INT NOT NULL,
+  momento          ENUM('desayuno','almuerzo','merienda','cena') NOT NULL,
+  titulo           VARCHAR(200) NOT NULL,
+  descripcion      VARCHAR(300) NULL,
+  ingredientes     JSON NOT NULL,
+  pasos            JSON NULL,
+  calorias         INT NOT NULL,
+  proteinas_g      INT NOT NULL,
+  carbohidratos_g  INT NOT NULL,
+  grasas_g         INT NOT NULL,
+  tiempo_minutos   INT NULL,
+  completada       TINYINT(1) NOT NULL DEFAULT 0,
+  created_at       DATETIME NULL,
+  updated_at       DATETIME NULL,
+  PRIMARY KEY (id),
+  KEY idx_meal_plan_meals_plan (plan_id, dia),
+  CONSTRAINT fk_meal_plan_meals_plan FOREIGN KEY (plan_id)
+    REFERENCES meal_plans (id) ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
 SET FOREIGN_KEY_CHECKS = 1;

@@ -4,6 +4,13 @@ import { AppError } from '../utils/app.error.js';
 import { recipesResponseSchema, type RecipeDTO } from '../validations/recipe.validation.js';
 import { receiptResponseSchema, type ReceiptItemDTO } from '../validations/receipt.validation.js';
 import { UNIDADES } from '../models/Product.model.js';
+import {
+  mealPlanResponseSchema,
+  mealStepsResponseSchema,
+  UNIDADES_PLAN,
+  type MealAiDTO,
+} from '../validations/diet.validation.js';
+import type { IngredientePlan, Momento } from '../models/MealPlanMeal.model.js';
 
 const TIMEOUT_MS = 30_000;
 /** Leer imágenes tarda más que generar texto. */
@@ -75,23 +82,35 @@ async function pedirJson<T>(
     parse: (raw: string) => T;
     /** Qué decirle a la persona si no salió ni con el respaldo. */
     mensajeError: string;
+    /** Reintentos máximos (por defecto MAX_RETRIES). Los pedidos largos usan menos. */
+    reintentos?: number;
   },
 ): Promise<T> {
   const modelos = [...new Set([config.ai.model, config.ai.fallbackModel])].filter(Boolean);
   let indiceModelo = 0;
   let lastError: unknown;
+  const maxReintentos = opciones.reintentos ?? MAX_RETRIES;
 
-  for (let intento = 0; intento <= MAX_RETRIES; intento++) {
+  for (let intento = 0; intento <= maxReintentos; intento++) {
     const modelo = modelos[indiceModelo];
+    const inicio = Date.now();
     try {
       const raw = await withTimeout(
         callGemini(modelo, contents, opciones.temperature),
         opciones.timeoutMs,
       );
-      return opciones.parse(raw);
+      const resultado = opciones.parse(raw);
+      console.info(`IA: ${modelo} respondió en ${Date.now() - inicio} ms`);
+      return resultado;
     } catch (err) {
       if (err instanceof AppError) throw err; // config faltante → no reintentar
       lastError = err;
+      // Sin esto los reintentos eran invisibles: un pedido que tardaba 2 minutos
+      // no dejaba rastro de por qué.
+      console.warn(
+        `IA: ${modelo} falló en el intento ${intento + 1} tras ${Date.now() - inicio} ms:`,
+        err instanceof Error ? err.message.slice(0, 200) : err,
+      );
 
       if (estaSaturado(err) && indiceModelo < modelos.length - 1) {
         indiceModelo += 1;
@@ -99,7 +118,7 @@ async function pedirJson<T>(
         continue; // sin backoff: el respaldo es otro modelo, no el mismo saturado
       }
 
-      if (intento < MAX_RETRIES) await sleep((intento + 1) * 600);
+      if (intento < maxReintentos) await sleep((intento + 1) * 600);
     }
   }
 
@@ -207,5 +226,172 @@ export async function readReceipt(imagenes: ImagenInline[]): Promise<ReceiptItem
     timeoutMs: RECEIPT_TIMEOUT_MS,
     parse: (raw) => receiptResponseSchema.parse(JSON.parse(raw)).productos,
     mensajeError: 'No pudimos leer el recibo ahora, probá de nuevo en un momento',
+  });
+}
+
+// ===== Dieta =====
+
+/**
+ * Timeout de cada mitad del plan. Medido: una mitad responde en 14-21 s, pero
+ * de vez en cuando Gemini deja un pedido colgado sin responder nunca. Cortar a
+ * los 35 s y reintentar sale mucho más rápido que esperar un timeout largo.
+ */
+const PLAN_TIMEOUT_MS = 35_000;
+
+/**
+ * La semana se pide en dos tandas en paralelo. Pedida entera, un plan de 4
+ * comidas por día (28 platos) tardaba ~2 minutos: la latencia de Gemini crece
+ * con el largo de la respuesta, así que partirla casi la divide por dos.
+ */
+const TANDAS_DIAS: number[][] = [
+  [0, 1, 2, 3],
+  [4, 5, 6],
+];
+
+const NOMBRE_DIA = ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo'];
+
+/** Qué parte de las calorías del día va a cada comida. */
+const REPARTO: Record<Momento, number> = {
+  desayuno: 0.25,
+  almuerzo: 0.35,
+  merienda: 0.1,
+  cena: 0.3,
+};
+
+export interface PedidoPlan {
+  objetivo: 'bajar' | 'mantener' | 'subir';
+  calorias: number;
+  proteinasG: number;
+  momentos: Momento[];
+  noLeGustan: string[];
+  restricciones: string[];
+  /** Lo que ya hay en la despensa del hogar, para aprovecharlo. */
+  despensa: string[];
+}
+
+const OBJETIVO_TEXTO = {
+  bajar: 'bajar de peso de forma gradual',
+  mantener: 'mantener el peso comiendo equilibrado',
+  subir: 'subir de peso (ganar masa muscular)',
+} as const;
+
+function buildPlanPrompt(p: PedidoPlan, dias: number[]): string {
+  // El reparto se recalcula sobre los momentos que hay: con 3 comidas la
+  // merienda no existe y su parte se reparte entre las demás.
+  const totalReparto = p.momentos.reduce((acc, m) => acc + REPARTO[m], 0);
+  const reparto = p.momentos
+    .map((m) => `${m} ~${Math.round((p.calorias * REPARTO[m]) / totalReparto)} kcal`)
+    .join(', ');
+
+  return [
+    'Sos nutricionista y cocinero. Estás armando un plan de comidas semanal (dia 0 = lunes … dia 6 = domingo)',
+    'para UNA persona, con comida casera, simple y con ingredientes de supermercado argentino.',
+    `En esta respuesta armá SOLO estos días: ${dias.map((d) => `${NOMBRE_DIA[d]} (dia ${d})`).join(', ')}.`,
+    '',
+    `Objetivo: ${OBJETIVO_TEXTO[p.objetivo]}.`,
+    `Calorías por día: ${p.calorias} kcal (la suma de cada día tiene que quedar a ±8%).`,
+    `Proteínas por día: alrededor de ${p.proteinasG} g.`,
+    `Comidas de cada día (exactamente estas, una de cada una): ${p.momentos.join(', ')}.`,
+    `Reparto aproximado: ${reparto}.`,
+    p.restricciones.length
+      ? `RESTRICCIONES Y ALERGIAS (obligatorio respetarlas, sin excepción): ${p.restricciones.join(', ')}.`
+      : 'No tiene restricciones alimentarias.',
+    p.noLeGustan.length
+      ? `NO le gustan (no los uses en ninguna comida): ${p.noLeGustan.join(', ')}.`
+      : '',
+    p.despensa.length
+      ? `Ya tiene en casa: ${p.despensa.join(', ')}. Priorizá usarlos cuando encajen en la dieta, sin forzarlos.`
+      : '',
+    '',
+    'Reglas:',
+    '- Variá: no repitas el mismo plato principal en estos días.',
+    '- Reutilizá ingredientes entre días para que la compra sea corta y no se desperdicie nada.',
+    '- Nombres de ingredientes genéricos y en singular cuando se pueda (ej "Pechuga de pollo", "Huevo"), sin marcas.',
+    `- Cantidades para 1 porción. La unidad tiene que ser exactamente una de: ${UNIDADES_PLAN.join(', ')}.`,
+    '- No listes sal, pimienta ni agua como ingredientes.',
+    '- "descripcion" es UNA línea corta que haga dar ganas de comerlo.',
+    '- Escribí en español rioplatense.',
+    '',
+    'Respondé ÚNICAMENTE con JSON válido, sin texto adicional, con esta forma exacta:',
+    '{"comidas":[{"dia":0,"momento":"desayuno","titulo":"string","descripcion":"string",' +
+      '"ingredientes":[{"nombre":"Avena","cantidad":40,"unidad":"g"}],' +
+      '"calorias":350,"proteinasG":15,"carbohidratosG":50,"grasasG":8,"tiempoMinutos":10}]}',
+  ]
+    // Las líneas opcionales vacías no dejan dos renglones en blanco seguidos.
+    .filter((linea, i, todas) => linea !== '' || todas[i - 1] !== '')
+    .join('\n');
+}
+
+/**
+ * Se queda con una comida por día y momento, y exige que estén todas.
+ *
+ * Si falta alguna se lanza un error común (no AppError) para que `pedirJson`
+ * lo trate como respuesta inválida y reintente: un plan con huecos rompe el
+ * calendario.
+ */
+function completarPlan(comidas: MealAiDTO[], momentos: Momento[], dias: number[]): MealAiDTO[] {
+  const vistas = new Map<string, MealAiDTO>();
+  for (const c of comidas) {
+    if (!momentos.includes(c.momento) || !dias.includes(c.dia)) continue;
+    const clave = `${c.dia}-${c.momento}`;
+    if (!vistas.has(clave)) vistas.set(clave, c);
+  }
+
+  const esperadas = dias.length * momentos.length;
+  if (vistas.size !== esperadas) {
+    throw new Error(`Plan incompleto: ${vistas.size}/${esperadas} comidas`);
+  }
+  return [...vistas.values()];
+}
+
+/**
+ * Pide a Gemini el plan semanal (sin los pasos de cada receta, que se piden
+ * aparte al abrir la comida). Mismo manejo de errores que las recetas: nunca
+ * se devuelve un plan inventado ante un fallo.
+ */
+export async function generateMealPlan(pedido: PedidoPlan): Promise<MealAiDTO[]> {
+  // Si una tanda falla, falla todo: un plan con días vacíos rompe el calendario.
+  const tandas = await Promise.all(
+    TANDAS_DIAS.map((dias) =>
+      pedirJson(buildPlanPrompt(pedido, dias), {
+        temperature: 0.8,
+        timeoutMs: PLAN_TIMEOUT_MS,
+        // Cada intento puede tardar bastante: uno solo de respaldo alcanza.
+        reintentos: 1,
+        parse: (raw) =>
+          completarPlan(
+            mealPlanResponseSchema.parse(JSON.parse(raw)).comidas,
+            pedido.momentos,
+            dias,
+          ),
+        mensajeError: 'No pudimos armar tu plan ahora, probá de nuevo en un momento',
+      }),
+    ),
+  );
+  return tandas.flat();
+}
+
+/** Pasos de preparación de una comida puntual del plan. */
+export async function generateMealSteps(comida: {
+  titulo: string;
+  ingredientes: IngredientePlan[];
+}): Promise<string[]> {
+  const prompt = [
+    'Sos cocinero. Escribí la preparación paso a paso de esta receta, para 1 porción.',
+    `Receta: ${comida.titulo}.`,
+    `Ingredientes: ${comida.ingredientes
+      .map((i) => `${i.nombre} (${i.cantidad} ${i.unidad})`)
+      .join(', ')}.`,
+    'Usá solo esos ingredientes más sal, pimienta, agua y aceite si hacen falta.',
+    'Entre 3 y 7 pasos concretos y cortos, en español rioplatense.',
+    '',
+    'Respondé ÚNICAMENTE con JSON válido con esta forma exacta: {"pasos":["string"]}',
+  ].join('\n');
+
+  return pedirJson(prompt, {
+    temperature: 0.5,
+    timeoutMs: TIMEOUT_MS,
+    parse: (raw) => mealStepsResponseSchema.parse(JSON.parse(raw)).pasos,
+    mensajeError: 'No pudimos armar la receta ahora, probá de nuevo en un momento',
   });
 }

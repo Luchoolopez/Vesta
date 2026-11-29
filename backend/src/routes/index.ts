@@ -10,6 +10,7 @@ import despensaRouter from './despensa.js';
 import listaRouter from './lista.js';
 import recetasRouter from './recetas.js';
 import alertasRouter from './alertas.js';
+import dietaRouter from './dieta.js';
 
 const router = Router();
 
@@ -24,5 +25,6 @@ router.use('/pantry', despensaRouter);
 router.use('/shopping', listaRouter);
 router.use('/recipes', recetasRouter);
 router.use('/alerts', alertasRouter);
+router.use('/diet', dietaRouter);
 
 export default router;

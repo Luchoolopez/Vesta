@@ -1,13 +1,23 @@
 import { Tabs } from 'expo-router';
-import { Archive, ShoppingCart, Sparkles, User } from 'lucide-react-native';
+import { Archive, Salad, ShoppingCart, User } from 'lucide-react-native';
 
 import { CameraTabButton } from '@/components/CameraTabButton';
 import { colors, fonts, fontSizes, sizes } from '@/theme';
 
-/** Bottom nav del diseño: Pantry · Lista · Recetas AI · Perfil. */
+/**
+ * Bottom nav: Alacena · Lista · [cámara] · Comidas · Perfil.
+ *
+ * "Comidas" reemplazó a "Recetas": adentro tiene el plan semanal de dieta y las
+ * recetas IA con lo que hay en la despensa. Una sexta pestaña dejaba la cámara
+ * descentrada.
+ */
 export default function TabLayout() {
   return (
     <Tabs
+      // Los detalles (receta, comida, editar producto) son pestañas ocultas. Con
+      // el "firstRoute" por defecto, volver desde ellos caía siempre en Alacena
+      // en vez de en la pantalla de la que se vino.
+      backBehavior="history"
       screenOptions={{
         headerShown: false,
         tabBarActiveTintColor: colors.brand,
@@ -50,10 +60,10 @@ export default function TabLayout() {
         }}
       />
       <Tabs.Screen
-        name="recetas"
+        name="comidas"
         options={{
-          title: 'Recetas',
-          tabBarIcon: ({ color }) => <Sparkles size={sizes.iconLg} color={color} />,
+          title: 'Comidas',
+          tabBarIcon: ({ color }) => <Salad size={sizes.iconLg} color={color} />,
         }}
       />
       <Tabs.Screen
@@ -71,6 +81,7 @@ export default function TabLayout() {
       <Tabs.Screen name="nuevo-producto" options={{ href: null }} />
       <Tabs.Screen name="editar-producto" options={{ href: null }} />
       <Tabs.Screen name="receta" options={{ href: null }} />
+      <Tabs.Screen name="comida" options={{ href: null }} />
       <Tabs.Screen name="invitar-miembro" options={{ href: null }} />
       <Tabs.Screen name="invitacion" options={{ href: null }} />
       <Tabs.Screen name="historial" options={{ href: null }} />

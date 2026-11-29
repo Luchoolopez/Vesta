@@ -1,0 +1,141 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  addPlanShopping,
+  generateMealPlan,
+  generateMealSteps,
+  getMeal,
+  getMealPlan,
+  getNutritionProfile,
+  getPlanShopping,
+  saveNutritionProfile,
+  setMealDone,
+  type MealDetail,
+  type MealPlan,
+  type NutritionProfileInput,
+} from '@/api/diet.api';
+import { queryKeys } from '@/api/queryKeys';
+
+/** Perfil nutricional; `data === null` = todavía no hizo el cuestionario. */
+export function useNutritionProfile() {
+  return useQuery({
+    queryKey: queryKeys.dietProfile,
+    queryFn: getNutritionProfile,
+  });
+}
+
+export function useSaveNutritionProfile() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: NutritionProfileInput) => saveNutritionProfile(input),
+    onSuccess: (perfil) => {
+      queryClient.setQueryData(queryKeys.dietProfile, perfil);
+    },
+  });
+}
+
+/** Plan semanal; `data === null` = todavía no se generó. */
+export function useMealPlan() {
+  return useQuery({
+    queryKey: queryKeys.dietPlan,
+    queryFn: getMealPlan,
+  });
+}
+
+/**
+ * Genera un plan nuevo con la IA.
+ *
+ * `retry: false` a propósito (igual que en recetas): es caro, está limitado
+ * por hora y un reintento automático gastaría cuota sin que nadie lo pida.
+ */
+export function useGenerateMealPlan() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: generateMealPlan,
+    retry: false,
+    onSuccess: (plan) => {
+      queryClient.setQueryData(queryKeys.dietPlan, plan);
+      // Las comidas viejas ya no existen.
+      void queryClient.invalidateQueries({ queryKey: ['diet', 'meal'] });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.dietShopping });
+    },
+  });
+}
+
+/** Lo que falta comprar para cumplir el plan. */
+export function usePlanShopping(enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.dietShopping,
+    queryFn: getPlanShopping,
+    enabled,
+  });
+}
+
+export function useAddPlanShopping() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ listId, nombres }: { listId: number; nombres: string[] }) =>
+      addPlanShopping(listId, nombres),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.dietShopping });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.shopping });
+    },
+  });
+}
+
+/** Detalle de una comida del plan. */
+export function useMeal(id: number | null) {
+  return useQuery({
+    queryKey: queryKeys.dietMeal(id),
+    queryFn: () => getMeal(id as number),
+    enabled: id !== null,
+  });
+}
+
+/** Pide la receta de una comida (solo la primera vez gasta IA). */
+export function useGenerateMealSteps() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: number) => generateMealSteps(id),
+    retry: false,
+    onSuccess: (comida) => {
+      queryClient.setQueryData(queryKeys.dietMeal(comida.id), comida);
+    },
+  });
+}
+
+/**
+ * Marca una comida como hecha. Es optimista: el tilde tiene que responder al
+ * instante, no después de ida y vuelta al servidor.
+ */
+export function useToggleMeal() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({ id, completada }: { id: number; completada: boolean }) =>
+      setMealDone(id, completada),
+    onMutate: async ({ id, completada }) => {
+      await queryClient.cancelQueries({ queryKey: queryKeys.dietPlan });
+      const anterior = queryClient.getQueryData<MealPlan | null>(queryKeys.dietPlan);
+
+      queryClient.setQueryData<MealPlan | null>(queryKeys.dietPlan, (plan) =>
+        plan
+          ? {
+              ...plan,
+              comidas: plan.comidas.map((c) => (c.id === id ? { ...c, completada } : c)),
+            }
+          : plan,
+      );
+      queryClient.setQueryData<MealDetail>(queryKeys.dietMeal(id), (comida) =>
+        comida ? { ...comida, completada } : comida,
+      );
+
+      return { anterior };
+    },
+    onError: (_err, { id, completada }, ctx) => {
+      if (ctx?.anterior !== undefined) queryClient.setQueryData(queryKeys.dietPlan, ctx.anterior);
+      queryClient.setQueryData<MealDetail>(queryKeys.dietMeal(id), (comida) =>
+        comida ? { ...comida, completada: !completada } : comida,
+      );
+    },
+  });
+}

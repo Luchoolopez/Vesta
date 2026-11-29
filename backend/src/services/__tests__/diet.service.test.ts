@@ -1,0 +1,306 @@
+import { beforeEach, afterAll, describe, it, expect, vi } from 'vitest';
+
+// Mock del cliente de IA: los tests NUNCA pegan a Gemini real.
+vi.mock('../ai.service.js', () => ({
+  generateRecipes: vi.fn(),
+  generateMealPlan: vi.fn(),
+  generateMealSteps: vi.fn(),
+}));
+
+import {
+  sequelize,
+  Household,
+  User,
+  Product,
+  PantryItem,
+  MealPlan,
+  MealPlanMeal,
+  ShoppingList,
+  ShoppingListItem,
+} from '../../models/index.js';
+import * as ai from '../ai.service.js';
+import * as diet from '../diet.service.js';
+import type { NutritionProfileInput, MealAiDTO } from '../../validations/diet.validation.js';
+import type { Momento } from '../../models/MealPlanMeal.model.js';
+
+const mockedPlan = vi.mocked(ai.generateMealPlan);
+const mockedSteps = vi.mocked(ai.generateMealSteps);
+
+let householdId: number;
+let userId: number;
+
+const perfil: NutritionProfileInput = {
+  sexo: 'femenino',
+  edad: 30,
+  alturaCm: 165,
+  pesoKg: 70,
+  actividad: 'ligera',
+  objetivo: 'bajar',
+  comidasPorDia: 3,
+  noLeGustan: ['Pescado'],
+  restricciones: ['Sin TACC'],
+};
+
+async function addStock(nombre: string, cantidad = 1) {
+  const p = await Product.create({ householdId, nombre, unidad: 'unidad' });
+  await PantryItem.create({ householdId, productId: p.id, cantidad, cantidadMinima: 0 });
+}
+
+/** Una semana completa: el mismo menú los 7 días. */
+function semana(momentos: Momento[] = ['desayuno', 'almuerzo', 'cena']): MealAiDTO[] {
+  const menu: Record<string, MealAiDTO['ingredientes']> = {
+    desayuno: [
+      { nombre: 'Avena', cantidad: 40, unidad: 'g' },
+      { nombre: 'Leche', cantidad: 200, unidad: 'ml' },
+    ],
+    almuerzo: [
+      { nombre: 'Pechuga de pollo', cantidad: 150, unidad: 'g' },
+      { nombre: 'Arroz', cantidad: 60, unidad: 'g' },
+      { nombre: 'Sal', cantidad: 1, unidad: 'cdita' },
+    ],
+    merienda: [{ nombre: 'Yogur', cantidad: 1, unidad: 'unidad' }],
+    cena: [
+      { nombre: 'Huevos', cantidad: 2, unidad: 'unidad' },
+      { nombre: 'Tomate', cantidad: 1, unidad: 'unidad' },
+    ],
+  };
+
+  return Array.from({ length: 7 }, (_, dia) =>
+    momentos.map((momento) => ({
+      dia,
+      momento,
+      titulo: `${momento} ${dia}`,
+      descripcion: 'Rico',
+      ingredientes: menu[momento],
+      calorias: 500,
+      proteinasG: 30,
+      carbohidratosG: 50,
+      grasasG: 15,
+      tiempoMinutos: 20,
+    })),
+  ).flat();
+}
+
+beforeEach(async () => {
+  await sequelize.sync({ force: true });
+  const h = await Household.create({ nombre: 'Casa test' });
+  householdId = h.id;
+  const u = await User.create({
+    householdId,
+    email: 'dieta@test.com',
+    passwordHash: 'x',
+    nombre: 'Test',
+  });
+  userId = u.id;
+  mockedPlan.mockReset();
+  mockedSteps.mockReset();
+});
+
+afterAll(async () => {
+  await sequelize.close();
+});
+
+describe('perfil nutricional', () => {
+  it('guarda el perfil con las calorías calculadas por el backend', async () => {
+    const guardado = await diet.saveProfile(userId, perfil);
+    expect(guardado.caloriasObjetivo).toBe(guardado.calculo.calorias);
+    expect(guardado.caloriasObjetivo).toBeGreaterThanOrEqual(1200);
+
+    // Actualizar no crea otro perfil.
+    const otra = await diet.saveProfile(userId, { ...perfil, objetivo: 'mantener' });
+    expect(otra.id).toBe(guardado.id);
+    expect(otra.caloriasObjetivo).toBeGreaterThan(guardado.caloriasObjetivo);
+  });
+
+  it('sin perfil devuelve null', async () => {
+    expect(await diet.getProfile(userId)).toBeNull();
+  });
+});
+
+describe('generatePlan', () => {
+  it('sin perfil no llama a la IA y falla con 400', async () => {
+    await expect(diet.generatePlan(userId, householdId)).rejects.toMatchObject({ statusCode: 400 });
+    expect(mockedPlan).not.toHaveBeenCalled();
+  });
+
+  it('le pasa a la IA el perfil, las comidas del día y la despensa', async () => {
+    await diet.saveProfile(userId, perfil);
+    await addStock('Avena');
+    await addStock('Ajo', 0); // sin stock → no va
+    mockedPlan.mockResolvedValue(semana());
+
+    await diet.generatePlan(userId, householdId);
+
+    const pedido = mockedPlan.mock.calls[0][0];
+    expect(pedido.momentos).toEqual(['desayuno', 'almuerzo', 'cena']);
+    expect(pedido.noLeGustan).toEqual(['Pescado']);
+    expect(pedido.restricciones).toEqual(['Sin TACC']);
+    expect(pedido.despensa).toContain('Avena');
+    expect(pedido.despensa).not.toContain('Ajo');
+  });
+
+  it('con 4 comidas pide también la merienda', async () => {
+    await diet.saveProfile(userId, { ...perfil, comidasPorDia: 4 });
+    mockedPlan.mockResolvedValue(semana(['desayuno', 'almuerzo', 'merienda', 'cena']));
+
+    const plan = await diet.generatePlan(userId, householdId);
+    expect(mockedPlan.mock.calls[0][0].momentos).toContain('merienda');
+    expect(plan?.comidas).toHaveLength(28);
+  });
+
+  it('guarda 7 días ordenados y reemplaza el plan anterior', async () => {
+    await diet.saveProfile(userId, perfil);
+    mockedPlan.mockResolvedValue(semana());
+
+    await diet.generatePlan(userId, householdId);
+    const plan = await diet.generatePlan(userId, householdId);
+
+    expect(await MealPlan.count({ where: { userId } })).toBe(1);
+    expect(await MealPlanMeal.count()).toBe(21);
+    expect(plan?.vigente).toBe(true);
+    expect(plan?.comidas[0]).toMatchObject({ dia: 0, momento: 'desayuno' });
+    expect(plan?.comidas[1]).toMatchObject({ dia: 0, momento: 'almuerzo' });
+    expect(plan?.comidas[2]).toMatchObject({ dia: 0, momento: 'cena' });
+  });
+
+  it('si la IA falla, conserva el plan anterior', async () => {
+    await diet.saveProfile(userId, perfil);
+    mockedPlan.mockResolvedValueOnce(semana());
+    const primero = await diet.generatePlan(userId, householdId);
+
+    mockedPlan.mockRejectedValueOnce(new Error('IA caída'));
+    await expect(diet.generatePlan(userId, householdId)).rejects.toThrow();
+
+    const actual = await diet.getPlan(userId, householdId);
+    expect(actual?.id).toBe(primero?.id);
+  });
+});
+
+describe('compras del plan', () => {
+  beforeEach(async () => {
+    await diet.saveProfile(userId, perfil);
+    mockedPlan.mockResolvedValue(semana());
+  });
+
+  it('suma la semana, descuenta la despensa y no pide básicos', async () => {
+    await addStock('Avena');
+    await addStock('Huevo');
+    await diet.generatePlan(userId, householdId);
+
+    const { faltantes } = await diet.getShopping(userId, householdId);
+    const nombres = faltantes.map((f) => f.nombre);
+
+    expect(nombres).not.toContain('Avena'); // está en la despensa
+    expect(nombres).not.toContain('Huevos'); // "Huevo" en despensa cubre "Huevos"
+    expect(nombres).not.toContain('Sal'); // básico
+
+    const pollo = faltantes.find((f) => f.nombre === 'Pechuga de pollo');
+    expect(pollo?.cantidadTexto).toBe('1,1 kg'); // 150 g × 7 = 1050 g
+    expect(pollo?.comidas).toBe(7);
+    expect(pollo?.textoLista).toBe('Pechuga de pollo (1,1 kg)');
+
+    const leche = faltantes.find((f) => f.nombre === 'Leche');
+    expect(leche?.cantidadTexto).toBe('1,4 l');
+  });
+
+  it('el resumen del plan cuenta ingredientes faltantes por comida', async () => {
+    await addStock('Avena');
+    const plan = await diet.generatePlan(userId, householdId);
+    const desayuno = plan!.comidas[0];
+    expect(desayuno.ingredientesTotal).toBe(2);
+    expect(desayuno.ingredientesFaltantes).toBe(1); // falta la leche
+    expect(plan!.faltantes).toBe(5); // leche, pollo, arroz, huevos, tomate
+  });
+
+  it('agrega a la lista sin duplicar y marca lo que ya está anotado', async () => {
+    await diet.generatePlan(userId, householdId);
+    const lista = await ShoppingList.create({ householdId, nombre: 'Súper' });
+
+    const r1 = await diet.addShopping(householdId, {
+      listId: lista.id,
+      nombres: ['Pechuga de pollo (1,1 kg)', 'Arroz (420 g)'],
+    });
+    const r2 = await diet.addShopping(householdId, {
+      listId: lista.id,
+      nombres: ['Pechuga de pollo (1,1 kg)'],
+    });
+
+    expect(r1.agregados).toBe(2);
+    expect(r2.agregados).toBe(0);
+    expect(await ShoppingListItem.count({ where: { listId: lista.id } })).toBe(2);
+
+    const { faltantes } = await diet.getShopping(userId, householdId);
+    expect(faltantes.find((f) => f.nombre === 'Pechuga de pollo')?.enLista).toBe(true);
+    expect(faltantes.find((f) => f.nombre === 'Tomate')?.enLista).toBe(false);
+  });
+
+  it('no deja agregar a la lista de otro hogar', async () => {
+    const otro = await Household.create({ nombre: 'Otra casa' });
+    const ajena = await ShoppingList.create({ householdId: otro.id, nombre: 'Ajena' });
+    await expect(
+      diet.addShopping(householdId, { listId: ajena.id, nombres: ['Arroz'] }),
+    ).rejects.toMatchObject({ statusCode: 404 });
+  });
+});
+
+describe('comidas', () => {
+  beforeEach(async () => {
+    await diet.saveProfile(userId, perfil);
+    mockedPlan.mockResolvedValue(semana());
+  });
+
+  it('pide los pasos una sola vez y los guarda', async () => {
+    const plan = await diet.generatePlan(userId, householdId);
+    const id = plan!.comidas[0].id;
+    mockedSteps.mockResolvedValue(['Hervir la leche', 'Agregar la avena']);
+
+    const primera = await diet.generateMealSteps(userId, householdId, id);
+    const segunda = await diet.generateMealSteps(userId, householdId, id);
+
+    expect(primera.pasos).toEqual(['Hervir la leche', 'Agregar la avena']);
+    expect(segunda.pasos).toEqual(primera.pasos);
+    expect(mockedSteps).toHaveBeenCalledOnce();
+  });
+
+  it('marca una comida como hecha', async () => {
+    const plan = await diet.generatePlan(userId, householdId);
+    const id = plan!.comidas[0].id;
+
+    const hecha = await diet.updateMeal(userId, householdId, id, { completada: true });
+    expect(hecha.completada).toBe(true);
+  });
+
+  it('no deja ver comidas del plan de otra persona', async () => {
+    const plan = await diet.generatePlan(userId, householdId);
+    const otra = await User.create({
+      householdId,
+      email: 'otra@test.com',
+      passwordHash: 'x',
+      nombre: 'Otra',
+    });
+
+    await expect(diet.getMeal(otra.id, householdId, plan!.comidas[0].id)).rejects.toMatchObject({
+      statusCode: 404,
+    });
+  });
+});
+
+describe('semanaParaGenerar', () => {
+  it('de lunes a viernes arma la semana en curso', () => {
+    expect(diet.semanaParaGenerar('2026-11-30')).toBe('2026-11-30'); // lunes
+    expect(diet.semanaParaGenerar('2026-12-04')).toBe('2026-11-30'); // viernes
+  });
+
+  it('el fin de semana arma la que viene', () => {
+    expect(diet.semanaParaGenerar('2026-12-05')).toBe('2026-12-07'); // sábado
+    expect(diet.semanaParaGenerar('2026-12-06')).toBe('2026-12-07'); // domingo
+  });
+});
+
+describe('lunesDe', () => {
+  it('devuelve el lunes de la semana', () => {
+    expect(diet.lunesDe('2026-12-03')).toBe('2026-11-30'); // jueves
+    expect(diet.lunesDe('2026-11-30')).toBe('2026-11-30'); // lunes
+    expect(diet.lunesDe('2026-12-06')).toBe('2026-11-30'); // domingo
+  });
+});

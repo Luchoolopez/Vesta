@@ -12,6 +12,11 @@ export const queryKeys = {
   suggestions: ['shopping', 'suggestions'] as const,
   recipes: ['recipes'] as const,
   alerts: ['alerts'] as const,
+  /** Dieta: perfil nutricional, plan semanal, compras del plan y cada comida. */
+  dietProfile: ['diet', 'profile'] as const,
+  dietPlan: ['diet', 'plan'] as const,
+  dietShopping: ['diet', 'plan', 'shopping'] as const,
+  dietMeal: (id: number | null) => ['diet', 'meal', id] as const,
   /** Borrador del recibo leído por la IA, entre escanear y confirmar. */
   receiptDraft: ['receipt', 'draft'] as const,
 };

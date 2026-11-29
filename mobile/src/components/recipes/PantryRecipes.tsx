@@ -3,12 +3,19 @@ import { ActivityIndicator, RefreshControl, ScrollView, StyleSheet, View } from 
 import { router } from 'expo-router';
 import { CookingPot, Sparkles } from 'lucide-react-native';
 import { RecipeCard } from '@/components/recipes/RecipeCard';
-import { Button, EmptyState, Screen, Text } from '@/components/ui';
+import { Button, EmptyState, Text } from '@/components/ui';
 import { useRecipes, useSuggestRecipes } from '@/hooks/useRecipes';
 import { ApiError } from '@/api/client';
 import { colors, fonts, fontSizes, radii, sizes, spacing } from '@/theme';
 
-export default function Recetas() {
+/**
+ * Vista "Con lo que tengo" de la pestaña Comidas: recetas sugeridas por la IA
+ * a partir de la despensa. Antes era la pestaña Recetas; el encabezado ahora lo
+ * pone la pestaña.
+ *
+ * Devuelve un fragmento para que el botón de abajo quede fijo fuera del scroll.
+ */
+export function PantryRecipes() {
   const recipes = useRecipes();
   const suggest = useSuggestRecipes();
   const [error, setError] = useState<string | null>(null);
@@ -27,17 +34,7 @@ export default function Recetas() {
   };
 
   return (
-    <Screen edges={['top']}>
-      <View style={styles.header}>
-        <View style={styles.titleBlock}>
-          <Text style={styles.eyebrow}>Vesta AI Suggest</Text>
-          <Text variant="title">Recetas con lo que tienes</Text>
-        </View>
-        <View style={styles.aiBadge}>
-          <Sparkles size={sizes.iconMd} color={colors.accent} />
-        </View>
-      </View>
-
+    <>
       <ScrollView
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
@@ -101,36 +98,11 @@ export default function Recetas() {
           onPress={onSuggest}
         />
       </View>
-    </Screen>
+    </>
   );
 }
 
 const styles = StyleSheet.create({
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: spacing.screen,
-    paddingVertical: spacing.xl,
-    gap: spacing.xl,
-  },
-  titleBlock: {
-    flex: 1,
-    gap: spacing.xxs,
-  },
-  eyebrow: {
-    fontFamily: fonts.bodySemibold,
-    fontSize: fontSizes.sm,
-    color: colors.accent,
-  },
-  aiBadge: {
-    width: sizes.avatar,
-    height: sizes.avatar,
-    borderRadius: sizes.avatar / 2,
-    backgroundColor: colors.accentSoft,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   content: {
     paddingHorizontal: spacing.screen,
     paddingBottom: spacing['4xl'],

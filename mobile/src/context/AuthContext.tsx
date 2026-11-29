@@ -16,6 +16,12 @@ interface AuthContextValue {
   updateProfile: (input: authApi.UpdateMeInput) => Promise<void>;
   /** Borra la cuenta y cierra la sesión. */
   deleteAccount: (password: string) => Promise<authApi.ResultadoBorrado>;
+  /**
+   * true justo después de crear la cuenta: el navegador raíz lo usa para abrir
+   * el cuestionario de dieta en vez de la despensa. Se apaga al consumirlo.
+   */
+  recienRegistrado: boolean;
+  consumirRecienRegistrado: () => void;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -23,6 +29,7 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
+  const [recienRegistrado, setRecienRegistrado] = useState(false);
   const queryClient = useQueryClient();
 
   const clearSession = useCallback(async () => {
@@ -75,7 +82,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const signUp = useCallback(
     async (nombre: string, email: string, password: string) => {
-      await persist(await authApi.register(nombre, email, password));
+      const res = await authApi.register(nombre, email, password);
+      // Antes de `persist`: cuando el navegador vea al usuario, el flag ya tiene
+      // que estar prendido. Si el registro falla, nunca se prende.
+      setRecienRegistrado(true);
+      await persist(res);
     },
     [persist],
   );
@@ -94,13 +105,35 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [clearSession],
   );
 
+  const consumirRecienRegistrado = useCallback(() => setRecienRegistrado(false), []);
+
   const signOut = useCallback(async () => {
     await clearSession();
   }, [clearSession]);
 
   const value = useMemo(
-    () => ({ user, loading, signIn, signUp, signOut, updateProfile, deleteAccount }),
-    [user, loading, signIn, signUp, signOut, updateProfile, deleteAccount],
+    () => ({
+      user,
+      loading,
+      signIn,
+      signUp,
+      signOut,
+      updateProfile,
+      deleteAccount,
+      recienRegistrado,
+      consumirRecienRegistrado,
+    }),
+    [
+      user,
+      loading,
+      signIn,
+      signUp,
+      signOut,
+      updateProfile,
+      deleteAccount,
+      recienRegistrado,
+      consumirRecienRegistrado,
+    ],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

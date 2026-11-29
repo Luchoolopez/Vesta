@@ -42,7 +42,7 @@ void SplashScreen.preventAutoHideAsync();
  * ruta (`/onboarding`) en vez de ser el index de `(auth)`.
  */
 function RootNavigator() {
-  const { user, loading } = useAuth();
+  const { user, loading, recienRegistrado } = useAuth();
   const segments = useSegments();
   const router = useRouter();
 
@@ -54,9 +54,17 @@ function RootNavigator() {
     if (!user && !inAuthGroup) {
       router.replace('/onboarding');
     } else if (user && inAuthGroup) {
-      router.replace('/');
+      if (recienRegistrado) {
+        // Primera vez: se ofrece armar el plan de dieta (se puede saltear).
+        // El flag lo apaga el cuestionario al montarse, no este efecto: si se
+        // apagaba acá, el render siguiente todavía estaba en (auth) y mandaba a
+        // "/" pisando esta navegación.
+        router.replace({ pathname: '/configurar-dieta', params: { origen: 'registro' } });
+      } else {
+        router.replace('/');
+      }
     }
-  }, [user, loading, segments, router]);
+  }, [user, loading, segments, router, recienRegistrado]);
 
   if (loading) {
     return (
@@ -70,6 +78,8 @@ function RootNavigator() {
     <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }}>
       <Stack.Screen name="(auth)" />
       <Stack.Screen name="(tabs)" />
+      {/* Cuestionario de dieta: pantalla completa, sin la barra de pestañas. */}
+      <Stack.Screen name="configurar-dieta" />
       <Stack.Screen
         name="modal"
         options={{ presentation: 'modal', title: 'Modal', headerShown: true }}

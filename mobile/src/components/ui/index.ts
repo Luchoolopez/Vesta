@@ -39,3 +39,5 @@ export { Screen } from './Screen';
 export type { ScreenProps } from './Screen';
 export { EmptyState } from './EmptyState';
 export type { EmptyStateProps } from './EmptyState';
+export { SegmentedControl } from './SegmentedControl';
+export type { SegmentedControlProps, SegmentedOption } from './SegmentedControl';

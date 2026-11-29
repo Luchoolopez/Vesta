@@ -27,6 +27,9 @@ services:
     build:
       context: ./backend
       dockerfile: Dockerfile
+      # Etapa de desarrollo (root + devDeps). La imagen de producción (etapa
+      # final, usuario `node`) es la que buildea Railway.
+      target: dev
     container_name: vesta-backend
     # Los secretos (JWT_SECRET, GEMINI_API_KEY) salen de backend/.env; así no se
     # duplican en el repo. Lo de abajo pisa lo que haga falta para correr en docker.

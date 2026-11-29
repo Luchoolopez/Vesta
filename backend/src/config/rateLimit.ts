@@ -64,3 +64,37 @@ export const passwordResetLimiter = rateLimit({
     });
   },
 });
+
+/**
+ * Generar el plan semanal de dieta: es el pedido más caro a la IA (28 comidas),
+ * así que tiene su propio tope, por persona y separado del de recetas.
+ */
+export const aiPlanLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  limit: 3,
+  standardHeaders: true,
+  legacyHeaders: false,
+  keyGenerator: (req: Request) => String(req.auth?.userId ?? 'anon'),
+  handler: (_req, res) => {
+    res.status(429).json({
+      error: 'Ya generaste varios planes en la última hora. Probá de nuevo más tarde.',
+    });
+  },
+});
+
+/**
+ * Pasos de una comida del plan. Es un pedido chico y se dispara al abrir cada
+ * comida por primera vez, así que el tope es holgado: solo frena abusos.
+ */
+export const aiMealStepsLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  limit: 40,
+  standardHeaders: true,
+  legacyHeaders: false,
+  keyGenerator: (req: Request) => String(req.auth?.userId ?? 'anon'),
+  handler: (_req, res) => {
+    res.status(429).json({
+      error: 'Abriste muchas recetas nuevas seguidas. Esperá un rato y volvé a probar.',
+    });
+  },
+});

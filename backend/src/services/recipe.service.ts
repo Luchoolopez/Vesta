@@ -1,11 +1,12 @@
 import { PantryItem, Product, Recipe } from '../models/index.js';
 import { AppError } from '../utils/app.error.js';
 import * as ai from './ai.service.js';
+import { estaEnDespensa } from '../utils/ingredientes.js';
 
 const MAX_INGREDIENTES = 40;
 
 /** Nombres de los productos con stock, tal cual los cargó el usuario. */
-async function pantryNames(householdId: number): Promise<string[]> {
+export async function pantryNames(householdId: number): Promise<string[]> {
   const items = await PantryItem.findAll({
     where: { householdId },
     include: [{ model: Product, as: 'product', attributes: ['nombre'] }],
@@ -19,17 +20,13 @@ async function pantryNames(householdId: number): Promise<string[]> {
 /**
  * Cuántos ingredientes de la receta hay hoy en la despensa.
  *
- * Se compara por coincidencia parcial en ambos sentidos porque los nombres rara
- * vez calzan exactos: la receta dice "tomate" y la despensa "Tomate triturado".
+ * La comparación (por palabras, tolerando plurales) vive en `utils/ingredientes`
+ * y la comparte el plan de dieta.
  * Se calcula al momento de listar (no se guarda) para que no quede viejo cuando
  * cambia el stock.
  */
 function detallarIngredientes(ingredientes: string[], despensa: string[]) {
-  const enDespensa = despensa.map((p) => p.toLowerCase());
-  return ingredientes.map((nombre) => {
-    const i = nombre.toLowerCase();
-    return { nombre, disponible: enDespensa.some((p) => i.includes(p) || p.includes(i)) };
-  });
+  return ingredientes.map((nombre) => ({ nombre, disponible: estaEnDespensa(nombre, despensa) }));
 }
 
 /**
