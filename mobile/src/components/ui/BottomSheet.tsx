@@ -153,7 +153,9 @@ export function BottomSheet({ visible, onClose, title, children }: BottomSheetPr
   if (!mounted) return null;
 
   return (
-    <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
+    // zIndex: tiene que quedar por encima de cualquier tarjeta flotante de la
+    // pantalla (ej. el aviso de instalar la app).
+    <View style={[StyleSheet.absoluteFill, styles.capa]} pointerEvents="box-none">
       <Animated.View style={[StyleSheet.absoluteFill, { opacity: backdropOpacity }]}>
         <Pressable
           style={styles.backdrop}
@@ -192,6 +194,9 @@ export function BottomSheet({ visible, onClose, title, children }: BottomSheetPr
 }
 
 const styles = StyleSheet.create({
+  capa: {
+    zIndex: 30,
+  },
   backdrop: {
     ...StyleSheet.absoluteFillObject,
     backgroundColor: 'rgba(17, 24, 39, 0.24)',

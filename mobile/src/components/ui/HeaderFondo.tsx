@@ -17,13 +17,18 @@ export type HeaderFondoProps = {
  *
  * En Android el desenfoque de `expo-blur` es caro y en gamas bajas se nota, así
  * que ahí se usa un fondo casi opaco: se ve parecido y no cuesta nada.
+ *
+ * En la web también: ahí `BlurView` es `backdrop-filter: blur()`, que el
+ * navegador recalcula en cada cuadro mientras el contenido pasa por debajo. En
+ * Chrome de Android trababa el scroll. Ojo que en el navegador del celular
+ * `Platform.OS` es `'web'`, no `'android'`: el chequeo anterior no lo cubría.
  */
 export function HeaderFondo({ scrolled }: HeaderFondoProps) {
   if (!scrolled) return null;
 
   const borde = <View style={styles.borde} />;
 
-  if (Platform.OS === 'android') {
+  if (Platform.OS === 'android' || Platform.OS === 'web') {
     return (
       <View style={[StyleSheet.absoluteFill, styles.solido]} pointerEvents="none">
         {borde}

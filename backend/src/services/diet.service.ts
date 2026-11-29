@@ -1,17 +1,32 @@
 import { Op } from 'sequelize';
 import {
   sequelize,
+  ConsumptionLog,
+  PantryItem,
+  Product,
   MealPlan,
   MealPlanMeal,
   NutritionProfile,
   ShoppingList,
   ShoppingListItem,
 } from '../models/index.js';
-import { MOMENTOS, type IngredientePlan, type Momento } from '../models/MealPlanMeal.model.js';
+import {
+  MOMENTOS,
+  type DescuentoStock,
+  type IngredientePlan,
+  type Momento,
+} from '../models/MealPlanMeal.model.js';
 import { AppError } from '../utils/app.error.js';
 import { hoy } from '../utils/fecha.handle.js';
 import { calcularObjetivo } from '../utils/nutricion.js';
-import { claveIngrediente, esBasico, estaEnDespensa } from '../utils/ingredientes.js';
+import {
+  buscarEnDespensa,
+  claveIngrediente,
+  convertirAUnidadDeStock,
+  esBasico,
+  estaEnDespensa,
+} from '../utils/ingredientes.js';
+import * as actividad from './activity.service.js';
 import type {
   AddPlanShoppingInput,
   NutritionProfileInput,
@@ -256,7 +271,8 @@ async function findOwnedMeal(userId: number, id: number): Promise<MealPlanMeal> 
 
 async function detalleComida(comida: MealPlanMeal, householdId: number) {
   const despensa = await pantryNames(householdId);
-  const { ingredientes, ...resto } = comida.toJSON();
+  // `descontado` es interno (ids para deshacer): no viaja a la app.
+  const { ingredientes, descontado, ...resto } = comida.toJSON();
   return { ...resto, ingredientes: detallarIngredientes(ingredientes, despensa) };
 }
 
@@ -282,7 +298,51 @@ export async function generateMealSteps(userId: number, householdId: number, id:
   return detalleComida(comida, householdId);
 }
 
-/** Seguimiento: marca la comida como hecha (o lo deshace). */
+/** Qué pasó con la Alacena al marcar (o desmarcar) una comida. */
+export interface MovimientoStock {
+  accion: 'descontado' | 'devuelto' | 'ninguno';
+  /** Lo que se descontó o devolvió, para mostrárselo a la persona. */
+  productos: { nombre: string; cantidadTexto: string }[];
+  /**
+   * Ingredientes que están en la Alacena pero no se pudieron descontar solos
+   * (ej. arroz cargado "por paquete": no sabemos cuánto trae).
+   */
+  revisar: string[];
+}
+
+const redondear2 = (n: number) => Math.round(n * 100) / 100;
+
+const PLURAL_STOCK: Record<string, string> = {
+  unidad: 'unidades',
+  litro: 'litros',
+  docena: 'docenas',
+  paquete: 'paquetes',
+  lata: 'latas',
+  botella: 'botellas',
+  caja: 'cajas',
+};
+
+/** "2 unidades", "0,15 kg", "1 docena". */
+function textoStock(cantidad: number, unidad: string): string {
+  const numero = String(redondear2(cantidad)).replace('.', ',');
+  const plural = cantidad !== 1 && PLURAL_STOCK[unidad] ? PLURAL_STOCK[unidad] : unidad;
+  return `${numero} ${plural}`;
+}
+
+/**
+ * Seguimiento: marca la comida como hecha (o lo deshace) y mueve la Alacena.
+ *
+ * - **Marcar**: descuenta lo que usa la receta de los productos que haya en la
+ *   despensa del hogar, convirtiendo unidades cuando se puede (200 g contra un
+ *   stock en kg). Lo que no se puede convertir con certeza (ej. gramos contra
+ *   "paquetes") no se toca: vuelve en `revisar` para que la persona lo ajuste.
+ *   Nunca deja stock negativo.
+ * - **Desmarcar**: devuelve exactamente lo que se había descontado y borra los
+ *   registros de consumo, para que la predicción no cuente un consumo que no fue.
+ *
+ * Todo en una transacción. El historial del hogar se escribe después: es un
+ * registro, no parte de la operación (ver activity.service).
+ */
 export async function updateMeal(
   userId: number,
   householdId: number,
@@ -290,8 +350,134 @@ export async function updateMeal(
   input: UpdateMealInput,
 ) {
   const comida = await findOwnedMeal(userId, id);
-  await comida.update({ completada: input.completada });
-  return detalleComida(comida, householdId);
+
+  // Marcar dos veces no descuenta dos veces.
+  if (input.completada === comida.completada) {
+    const sinCambios: MovimientoStock = { accion: 'ninguno', productos: [], revisar: [] };
+    return { ...(await detalleComida(comida, householdId)), stock: sinCambios };
+  }
+
+  const movimiento = input.completada
+    ? await descontarComida(comida, householdId)
+    : await devolverComida(comida, householdId);
+
+  for (const p of movimiento.registros) {
+    await actividad.registrar({
+      householdId,
+      userId,
+      accion: movimiento.stock.accion === 'descontado' ? 'stock_consumido' : 'stock_repuesto',
+      objeto: p.nombre,
+      cantidad: p.cantidad,
+    });
+  }
+
+  return { ...(await detalleComida(comida, householdId)), stock: movimiento.stock };
+}
+
+async function descontarComida(comida: MealPlanMeal, householdId: number) {
+  return sequelize.transaction(async (transaction) => {
+    const items = await PantryItem.findAll({
+      where: { householdId },
+      include: [{ model: Product, as: 'product', attributes: ['nombre', 'unidad'] }],
+      // Con stock primero: si hay dos productos que calzan, se usa el que tiene.
+      order: [['cantidad', 'DESC']],
+      transaction,
+    });
+    const candidatos = items
+      .filter((i) => i.product)
+      .map((i) => ({ nombre: i.product!.nombre, unidad: i.product!.unidad as string, item: i }));
+
+    const descontado: DescuentoStock[] = [];
+    const revisar = new Set<string>();
+
+    for (const ing of comida.ingredientes) {
+      if (esBasico(ing.nombre)) continue;
+      const match = buscarEnDespensa(ing.nombre, candidatos);
+      // No lo tiene (o ya está en 0): no hay nada que descontar.
+      if (!match || match.item.cantidad <= 0) continue;
+
+      const convertido = convertirAUnidadDeStock(ing.cantidad, ing.unidad, match.unidad);
+      if (convertido === null) {
+        revisar.add(match.nombre);
+        continue;
+      }
+
+      const cantidad = redondear2(Math.min(convertido, match.item.cantidad));
+      if (cantidad <= 0) continue;
+
+      match.item.cantidad = redondear2(match.item.cantidad - cantidad);
+      await match.item.save({ transaction });
+      const log = await ConsumptionLog.create(
+        { householdId, productId: match.item.productId, cantidad },
+        { transaction },
+      );
+      descontado.push({
+        pantryItemId: match.item.id,
+        cantidad,
+        nombre: match.nombre,
+        consumptionLogId: log.id,
+      });
+    }
+
+    await comida.update(
+      { completada: true, descontado: descontado.length ? descontado : null },
+      { transaction },
+    );
+
+    const unidadDe = new Map(candidatos.map((c) => [c.item.id, c.unidad]));
+    const stock: MovimientoStock = {
+      accion: descontado.length ? 'descontado' : 'ninguno',
+      productos: descontado.map((d) => ({
+        nombre: d.nombre,
+        cantidadTexto: textoStock(d.cantidad, unidadDe.get(d.pantryItemId) ?? 'unidad'),
+      })),
+      revisar: [...revisar],
+    };
+    return { stock, registros: descontado };
+  });
+}
+
+async function devolverComida(comida: MealPlanMeal, householdId: number) {
+  return sequelize.transaction(async (transaction) => {
+    const devueltos: { nombre: string; cantidad: number; unidad: string }[] = [];
+
+    for (const d of comida.descontado ?? []) {
+      // Solo si sigue siendo de este hogar: pudo haberse cambiado de hogar o
+      // haberse borrado el producto en el medio.
+      const item = await PantryItem.findOne({
+        where: { id: d.pantryItemId, householdId },
+        include: [{ model: Product, as: 'product', attributes: ['unidad'] }],
+        transaction,
+      });
+      if (!item) continue;
+
+      item.cantidad = redondear2(item.cantidad + d.cantidad);
+      await item.save({ transaction });
+      if (d.consumptionLogId) {
+        await ConsumptionLog.destroy({
+          where: { id: d.consumptionLogId, householdId },
+          transaction,
+        });
+      }
+      devueltos.push({
+        nombre: d.nombre,
+        cantidad: d.cantidad,
+        unidad: item.product?.unidad ?? 'unidad',
+      });
+    }
+
+    await comida.update({ completada: false, descontado: null }, { transaction });
+
+    const stock: MovimientoStock = {
+      accion: devueltos.length ? 'devuelto' : 'ninguno',
+      productos: devueltos.map((d) => ({
+        nombre: d.nombre,
+        cantidadTexto: textoStock(d.cantidad, d.unidad),
+      })),
+      revisar: [],
+    };
+    return { stock, registros: devueltos };
+  });
 }
 
 // ===== Compras =====

@@ -17,6 +17,7 @@ import {
   MealPlanMeal,
   ShoppingList,
   ShoppingListItem,
+  ConsumptionLog,
 } from '../../models/index.js';
 import * as ai from '../ai.service.js';
 import * as diet from '../diet.service.js';
@@ -41,9 +42,17 @@ const perfil: NutritionProfileInput = {
   restricciones: ['Sin TACC'],
 };
 
-async function addStock(nombre: string, cantidad = 1) {
-  const p = await Product.create({ householdId, nombre, unidad: 'unidad' });
-  await PantryItem.create({ householdId, productId: p.id, cantidad, cantidadMinima: 0 });
+async function addStock(
+  nombre: string,
+  cantidad = 1,
+  unidad: 'unidad' | 'paquete' | 'litro' | 'kg' = 'unidad',
+) {
+  const p = await Product.create({ householdId, nombre, unidad });
+  return PantryItem.create({ householdId, productId: p.id, cantidad, cantidadMinima: 0 });
+}
+
+async function stockDe(item: PantryItem) {
+  return (await PantryItem.findByPk(item.id))!.cantidad;
 }
 
 /** Una semana completa: el mismo menú los 7 días. */
@@ -302,5 +311,78 @@ describe('lunesDe', () => {
     expect(diet.lunesDe('2026-12-03')).toBe('2026-11-30'); // jueves
     expect(diet.lunesDe('2026-11-30')).toBe('2026-11-30'); // lunes
     expect(diet.lunesDe('2026-12-06')).toBe('2026-11-30'); // domingo
+  });
+});
+
+describe('marcar una comida descuenta de la Alacena', () => {
+  beforeEach(async () => {
+    await diet.saveProfile(userId, perfil);
+    mockedPlan.mockResolvedValue(semana());
+  });
+
+  /** La cena del lunes usa 2 huevos y 1 tomate; el desayuno, 40 g de avena y 200 ml de leche. */
+  async function comida(momento: 'desayuno' | 'cena') {
+    const plan = await diet.generatePlan(userId, householdId);
+    return plan!.comidas.find((c) => c.dia === 0 && c.momento === momento)!.id;
+  }
+
+  it('descuenta lo que se puede convertir y avisa lo que no', async () => {
+    const huevos = await addStock('Huevo', 6);
+    const leche = await addStock('Leche', 1, 'litro');
+    const avena = await addStock('Avena', 1, 'paquete'); // gramos vs paquete: no se adivina
+
+    const r1 = await diet.updateMeal(userId, householdId, await comida('cena'), { completada: true });
+    expect(await stockDe(huevos)).toBe(4);
+    expect(r1.stock.accion).toBe('descontado');
+    expect(r1.stock.productos).toContainEqual({ nombre: 'Huevo', cantidadTexto: '2 unidades' });
+
+    const r2 = await diet.updateMeal(userId, householdId, await comida('desayuno'), { completada: true });
+    expect(await stockDe(leche)).toBe(0.8); // 200 ml de 1 litro
+    expect(await stockDe(avena)).toBe(1); // no se tocó
+    expect(r2.stock.revisar).toEqual(['Avena']);
+    expect(r2).not.toHaveProperty('descontado'); // es interno
+  });
+
+  it('registra el consumo y lo borra al destildar, devolviendo el stock', async () => {
+    const huevos = await addStock('Huevo', 6);
+    const tomate = await addStock('Tomate', 3);
+    const id = await comida('cena');
+
+    await diet.updateMeal(userId, householdId, id, { completada: true });
+    expect(await ConsumptionLog.count({ where: { householdId } })).toBe(2);
+
+    const r = await diet.updateMeal(userId, householdId, id, { completada: false });
+    expect(r.stock.accion).toBe('devuelto');
+    expect(await stockDe(huevos)).toBe(6);
+    expect(await stockDe(tomate)).toBe(3);
+    expect(await ConsumptionLog.count({ where: { householdId } })).toBe(0);
+  });
+
+  it('marcar dos veces no descuenta dos veces', async () => {
+    const huevos = await addStock('Huevo', 6);
+    const id = await comida('cena');
+
+    await diet.updateMeal(userId, householdId, id, { completada: true });
+    const r = await diet.updateMeal(userId, householdId, id, { completada: true });
+    expect(r.stock.accion).toBe('ninguno');
+    expect(await stockDe(huevos)).toBe(4);
+  });
+
+  it('nunca deja stock negativo, y devuelve solo lo que descontó', async () => {
+    const huevos = await addStock('Huevo', 1); // la receta pide 2
+    const id = await comida('cena');
+
+    await diet.updateMeal(userId, householdId, id, { completada: true });
+    expect(await stockDe(huevos)).toBe(0);
+
+    await diet.updateMeal(userId, householdId, id, { completada: false });
+    expect(await stockDe(huevos)).toBe(1);
+  });
+
+  it('si no hay nada en la Alacena, solo marca la comida', async () => {
+    const id = await comida('cena');
+    const r = await diet.updateMeal(userId, householdId, id, { completada: true });
+    expect(r.completada).toBe(true);
+    expect(r.stock).toEqual({ accion: 'ninguno', productos: [], revisar: [] });
   });
 });

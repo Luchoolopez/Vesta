@@ -354,6 +354,8 @@ CREATE TABLE IF NOT EXISTS meal_plan_meals (
   grasas_g         INT NOT NULL,
   tiempo_minutos   INT NULL,
   completada       TINYINT(1) NOT NULL DEFAULT 0,
+  -- Lo descontado de la despensa al marcarla (para devolverlo al destildar).
+  descontado       JSON NULL,
   created_at       DATETIME NULL,
   updated_at       DATETIME NULL,
   PRIMARY KEY (id),

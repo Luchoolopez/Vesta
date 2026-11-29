@@ -15,6 +15,9 @@ import {
 import { Outfit_400Regular, Outfit_600SemiBold, Outfit_700Bold } from '@expo-google-fonts/outfit';
 import { AbrilFatface_400Regular } from '@expo-google-fonts/abril-fatface';
 import 'react-native-reanimated';
+// Se importa acá, lo antes posible: Chrome avisa que la app se puede instalar
+// una sola vez, apenas carga la página (ver utils/pwa).
+import '@/utils/pwa';
 
 import { ErrorScreen } from '@/components/ErrorScreen';
 import { AuthProvider, useAuth } from '@/context/AuthContext';

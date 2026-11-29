@@ -17,6 +17,19 @@ export interface IngredientePlan {
   unidad: string;
 }
 
+/**
+ * Lo que se descontó de la Alacena al marcar la comida como hecha. Se guarda
+ * para poder devolverlo exacto si la persona destilda la comida.
+ */
+export interface DescuentoStock {
+  pantryItemId: number;
+  /** En la unidad del producto en la Alacena (no la del plan). */
+  cantidad: number;
+  nombre: string;
+  /** Registro de consumo creado, para borrarlo al deshacer. */
+  consumptionLogId: number | null;
+}
+
 /** Una comida del plan: un día y un momento (desayuno, almuerzo...). */
 export class MealPlanMeal extends Model<
   InferAttributes<MealPlanMeal>,
@@ -43,6 +56,8 @@ export class MealPlanMeal extends Model<
   declare tiempoMinutos: CreationOptional<number | null>;
   /** Seguimiento: la persona marcó que ya la comió. */
   declare completada: CreationOptional<boolean>;
+  /** null si no se descontó nada (o la comida no está marcada). */
+  declare descontado: CreationOptional<DescuentoStock[] | null>;
   declare readonly createdAt: CreationOptional<Date>;
   declare readonly updatedAt: CreationOptional<Date>;
 }
@@ -63,6 +78,7 @@ MealPlanMeal.init(
     grasasG: { type: DataTypes.INTEGER, allowNull: false },
     tiempoMinutos: { type: DataTypes.INTEGER, allowNull: true },
     completada: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false },
+    descontado: { type: DataTypes.JSON, allowNull: true },
     createdAt: DataTypes.DATE,
     updatedAt: DataTypes.DATE,
   },

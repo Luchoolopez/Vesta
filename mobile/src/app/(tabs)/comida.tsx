@@ -1,9 +1,11 @@
-import { useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { ArrowLeft, Check, ShoppingCart, CalendarDays } from 'lucide-react-native';
 import { Button, Screen, Text } from '@/components/ui';
 import { MomentoIcon } from '@/components/diet/MomentoIcon';
+import { StockAviso } from '@/components/diet/StockAviso';
+import type { MovimientoStock } from '@/api/diet.api';
 import { useGenerateMealSteps, useMeal, useToggleMeal } from '@/hooks/useDiet';
 import { ApiError } from '@/api/client';
 import { MOMENTO_LABEL, DIAS_LARGOS } from '@/utils/dieta';
@@ -22,6 +24,8 @@ export default function ComidaDetalle() {
   const { data: comida, isLoading } = useMeal(id);
   const steps = useGenerateMealSteps();
   const toggle = useToggleMeal();
+  const [movimiento, setMovimiento] = useState<MovimientoStock | null>(null);
+  const cerrarMovimiento = useCallback(() => setMovimiento(null), []);
 
   // Se pide la receta una sola vez por apertura: si falla, que lo reintente la
   // persona con el botón, no un efecto en loop.
@@ -170,8 +174,19 @@ export default function ComidaDetalle() {
                     color={comida.completada ? colors.brand : colors.textOnBrand}
                   />
                 }
-                onPress={() => toggle.mutate({ id: comida.id, completada: !comida.completada })}
+                onPress={() =>
+                  toggle.mutate(
+                    { id: comida.id, completada: !comida.completada },
+                    { onSuccess: (r) => setMovimiento(r.stock) },
+                  )
+                }
               />
+              {!comida.completada ? (
+                <Text variant="caption" style={styles.notaStock}>
+                  Al marcarla, descontamos de tu Alacena lo que usa la receta.
+                </Text>
+              ) : null}
+              <StockAviso movimiento={movimiento} onClose={cerrarMovimiento} />
             </View>
           </>
         )}
@@ -392,6 +407,9 @@ const styles = StyleSheet.create({
   },
   loader: {
     marginTop: spacing['5xl'],
+  },
+  notaStock: {
+    textAlign: 'center',
   },
   empty: {
     textAlign: 'center',

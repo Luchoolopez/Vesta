@@ -163,6 +163,22 @@ async function backfillShoppingLists(): Promise<void> {
 }
 
 /**
+ * `meal_plan_meals.descontado` llegó después que la tabla. `sync()` sin alter no
+ * agrega columnas a tablas existentes, así que se agrega acá. Idempotente.
+ */
+async function agregarColumnaDescontado(): Promise<void> {
+  const qi = sequelize.getQueryInterface();
+  const tablas = await qi.showAllTables();
+  if (!tablas.includes('meal_plan_meals')) return; // instalación nueva: la crea sync
+
+  const columnas = await qi.describeTable('meal_plan_meals');
+  if ('descontado' in columnas) return;
+
+  await qi.addColumn('meal_plan_meals', 'descontado', { type: DataTypes.JSON, allowNull: true });
+  console.log('✅ meal_plan_meals.descontado agregada');
+}
+
+/**
  * Alinea los modelos con la base.
  *
  * **La fuente de verdad del schema es `db/init-01.sql`**, no esto.
@@ -176,6 +192,7 @@ async function backfillShoppingLists(): Promise<void> {
  */
 export async function syncModels(): Promise<void> {
   await backfillShoppingLists();
+  await agregarColumnaDescontado();
 
   if (config.db.sync === 'alter') {
     console.warn('⚠️  DB_SYNC=alter: Sequelize va a modificar el schema. No usar en producción.');

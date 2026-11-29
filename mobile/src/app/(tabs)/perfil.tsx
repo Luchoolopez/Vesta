@@ -9,6 +9,7 @@ import {
   Mail,
   Pencil,
   Salad,
+  Smartphone,
   TriangleAlert,
   Users,
 } from 'lucide-react-native';
@@ -19,6 +20,8 @@ import { useHousehold } from '@/hooks/useHousehold';
 import { useMyInvitations } from '@/hooks/useInvitations';
 import { useNutritionProfile } from '@/hooks/useDiet';
 import { OBJETIVO_LABEL, formatearKcal } from '@/utils/dieta';
+import { instalar, useModoInstalacion } from '@/utils/pwa';
+import { PasosIOS } from '@/components/InstallBanner';
 import { useAuth } from '@/context/AuthContext';
 import { ApiError } from '@/api/client';
 import { calcularCambiosPerfil, iniciales } from '@/utils/perfil';
@@ -39,6 +42,8 @@ export default function Perfil() {
   const household = useHousehold();
   const misInvitaciones = useMyInvitations();
   const dieta = useNutritionProfile();
+  const modoInstalacion = useModoInstalacion();
+  const [pasosIOS, setPasosIOS] = useState(false);
 
   /** Invitación que le llegó a esta persona y todavía no resolvió. */
   const invitacionPendiente = misInvitaciones.data?.[0] ?? null;
@@ -295,6 +300,25 @@ export default function Perfil() {
           </View>
         </Pressable>
 
+        {/* Solo en el navegador del celular, si todavía no está instalada. */}
+        {modoInstalacion === 'prompt' || modoInstalacion === 'ios' ? (
+          <Pressable
+            accessibilityRole="button"
+            onPress={() =>
+              modoInstalacion === 'ios' ? setPasosIOS(true) : void instalar()
+            }
+            style={({ pressed }) => [styles.hogar, pressed && styles.pressed]}
+          >
+            <View style={styles.hogarIcono}>
+              <Smartphone size={sizes.iconMd} color={colors.brand} />
+            </View>
+            <View style={styles.invitacionTexto}>
+              <Text style={styles.invitacionTitulo}>Instalar Vesta</Text>
+              <Text variant="caption">Abrila desde tu pantalla de inicio, como una app</Text>
+            </View>
+          </Pressable>
+        ) : null}
+
         <View style={styles.acciones}>
           <View style={styles.about}>
             <Text style={styles.aboutTexto}>
@@ -356,6 +380,14 @@ export default function Perfil() {
           </View>
         </View>
       </FormScreen>
+
+      <BottomSheet visible={pasosIOS} onClose={() => setPasosIOS(false)} title="Instalar Vesta">
+        <Text variant="caption">
+          En iPhone y iPad se instala desde el navegador, en dos pasos:
+        </Text>
+        <PasosIOS />
+        <Button title="Entendido" onPress={() => setPasosIOS(false)} />
+      </BottomSheet>
 
       <BottomSheet
         visible={borrando}

@@ -3,6 +3,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { SlidersHorizontal, Sparkles } from 'lucide-react-native';
 import { PantryRecipes } from '@/components/recipes/PantryRecipes';
 import { WeeklyPlan } from '@/components/diet/WeeklyPlan';
+import { InstallBanner } from '@/components/InstallBanner';
 import { Screen, SegmentedControl, Text } from '@/components/ui';
 import { useNutritionProfile } from '@/hooks/useDiet';
 import { colors, fonts, fontSizes, sizes, spacing } from '@/theme';
@@ -67,6 +68,9 @@ export default function Comidas() {
         onChange={(v) => router.setParams({ vista: v })}
         style={styles.segmented}
       />
+
+      {/* Antes que las vistas: sus hojas inferiores tienen que quedar por encima. */}
+      <InstallBanner />
 
       {enSemana ? <WeeklyPlan /> : <PantryRecipes />}
     </Screen>

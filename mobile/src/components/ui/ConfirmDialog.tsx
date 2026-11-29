@@ -37,7 +37,8 @@ export function ConfirmDialog({
   if (!visible) return null;
 
   return (
-    <View style={StyleSheet.absoluteFill}>
+    // zIndex: por encima de cualquier tarjeta flotante de la pantalla.
+    <View style={[StyleSheet.absoluteFill, styles.capa]}>
       <Pressable style={styles.backdrop} onPress={onCancel} accessibilityLabel="Cancelar" />
 
       <View style={styles.card}>
@@ -81,6 +82,9 @@ export function ConfirmDialog({
 }
 
 const styles = StyleSheet.create({
+  capa: {
+    zIndex: 30,
+  },
   backdrop: {
     ...StyleSheet.absoluteFillObject,
     backgroundColor: 'rgba(17, 24, 39, 0.24)',

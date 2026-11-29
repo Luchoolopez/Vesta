@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 import {
@@ -19,13 +19,14 @@ import {
   useToggleMeal,
 } from '@/hooks/useDiet';
 import { ApiError } from '@/api/client';
-import type { NutritionProfile } from '@/api/diet.api';
+import type { MovimientoStock, NutritionProfile } from '@/api/diet.api';
 import { OBJETIVO_LABEL, formatearKcal, resumenDia, tituloDia, fechaDelDia } from '@/utils/dieta';
 import { colors, fonts, fontSizes, radii, shadows, sizes, spacing } from '@/theme';
 import { DaySummaryCard } from './DaySummaryCard';
 import { GeneratingCard } from './GeneratingCard';
 import { MealCard } from './MealCard';
 import { PlanShoppingSheet } from './PlanShoppingSheet';
+import { StockAviso } from './StockAviso';
 import { WeekStrip } from './WeekStrip';
 
 /**
@@ -49,6 +50,9 @@ export function WeeklyPlan() {
   const [confirmarRegenerar, setConfirmarRegenerar] = useState(false);
   const [comprasVisible, setComprasVisible] = useState(false);
   const [aviso, setAviso] = useState<string | null>(null);
+  /** Lo que se movió en la Alacena con el último tilde. */
+  const [movimiento, setMovimiento] = useState<MovimientoStock | null>(null);
+  const cerrarMovimiento = useCallback(() => setMovimiento(null), []);
 
   const onGenerate = async () => {
     setError(null);
@@ -120,13 +124,20 @@ export function WeeklyPlan() {
           caloriasObjetivo={p.caloriasObjetivo}
         />
 
+        <StockAviso movimiento={movimiento} onClose={cerrarMovimiento} />
+
         <View style={styles.comidas}>
           {delDia.map((c) => (
             <MealCard
               key={c.id}
               comida={c}
               onPress={() => router.push({ pathname: '/comida', params: { id: String(c.id) } })}
-              onToggle={() => toggle.mutate({ id: c.id, completada: !c.completada })}
+              onToggle={() =>
+                toggle.mutate(
+                  { id: c.id, completada: !c.completada },
+                  { onSuccess: (r) => setMovimiento(r.stock) },
+                )
+              }
             />
           ))}
         </View>

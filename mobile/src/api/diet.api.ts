@@ -135,6 +135,21 @@ export function generateMealSteps(id: number) {
   return api<MealDetail>(`/diet/meals/${id}/steps`, { method: 'POST' });
 }
 
+/** Qué pasó con la Alacena al marcar (o desmarcar) una comida. */
+export interface MovimientoStock {
+  accion: 'descontado' | 'devuelto' | 'ninguno';
+  productos: { nombre: string; cantidadTexto: string }[];
+  /** Están en la Alacena pero no se pudieron descontar solos (ej. cargados por paquete). */
+  revisar: string[];
+}
+
+/**
+ * Marca la comida como hecha (o lo deshace). Al marcarla, el backend descuenta
+ * de la Alacena lo que usó la receta; al desmarcarla, lo devuelve.
+ */
 export function setMealDone(id: number, completada: boolean) {
-  return api<MealDetail>(`/diet/meals/${id}`, { method: 'PATCH', body: { completada } });
+  return api<MealDetail & { stock: MovimientoStock }>(`/diet/meals/${id}`, {
+    method: 'PATCH',
+    body: { completada },
+  });
 }

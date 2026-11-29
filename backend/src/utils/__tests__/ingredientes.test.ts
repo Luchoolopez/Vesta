@@ -1,5 +1,11 @@
 import { describe, it, expect } from 'vitest';
-import { claveIngrediente, esBasico, estaEnDespensa } from '../ingredientes.js';
+import {
+  buscarEnDespensa,
+  claveIngrediente,
+  convertirAUnidadDeStock,
+  esBasico,
+  estaEnDespensa,
+} from '../ingredientes.js';
 
 describe('estaEnDespensa', () => {
   it('matchea por palabras en ambos sentidos', () => {
@@ -37,5 +43,29 @@ describe('esBasico', () => {
     expect(esBasico('Sal')).toBe(true);
     expect(esBasico('Pimienta negra')).toBe(true);
     expect(esBasico('Salmón')).toBe(false);
+  });
+});
+
+describe('convertirAUnidadDeStock', () => {
+  it('convierte entre unidades compatibles', () => {
+    expect(convertirAUnidadDeStock(200, 'g', 'kg')).toBe(0.2);
+    expect(convertirAUnidadDeStock(250, 'ml', 'litro')).toBe(0.25);
+    expect(convertirAUnidadDeStock(6, 'unidad', 'docena')).toBe(0.5);
+    expect(convertirAUnidadDeStock(2, 'unidad', 'unidad')).toBe(2);
+  });
+
+  it('no adivina cuando no se puede saber', () => {
+    expect(convertirAUnidadDeStock(60, 'g', 'paquete')).toBeNull();
+    expect(convertirAUnidadDeStock(1, 'cda', 'botella')).toBeNull();
+    expect(convertirAUnidadDeStock(1, 'unidad', 'kg')).toBeNull();
+  });
+});
+
+describe('buscarEnDespensa', () => {
+  it('prefiere el mismo ingrediente antes que uno que lo contiene', () => {
+    const productos = [{ nombre: 'Dulce de leche' }, { nombre: 'Leche' }];
+    expect(buscarEnDespensa('Leche', productos)?.nombre).toBe('Leche');
+    expect(buscarEnDespensa('Pechuga de pollo', [{ nombre: 'Pollo' }])?.nombre).toBe('Pollo');
+    expect(buscarEnDespensa('Albahaca', productos)).toBeUndefined();
   });
 });

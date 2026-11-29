@@ -67,3 +67,53 @@ export function esBasico(nombre: string): boolean {
   const n = normalizar(nombre);
   return BASICOS.some((b) => n === b || n.startsWith(`${b} `));
 }
+
+/**
+ * El producto de la despensa que corresponde a un ingrediente, si hay.
+ *
+ * Primero busca el mismo ingrediente (singular/plural, tildes); si no, uno que lo
+ * contenga por palabras ("Pechuga de pollo" ↔ "Pollo"). Entre varios iguales,
+ * gana el primero de la lista: quien llama la ordena (por ej. con stock primero).
+ */
+export function buscarEnDespensa<T extends { nombre: string }>(
+  ingrediente: string,
+  productos: T[],
+): T | undefined {
+  const clave = claveIngrediente(ingrediente);
+  return (
+    productos.find((p) => claveIngrediente(p.nombre) === clave) ??
+    productos.find((p) => estaEnDespensa(ingrediente, [p.nombre]))
+  );
+}
+
+/**
+ * Pasa una cantidad del plan (g, ml, unidad…) a la unidad con la que está
+ * cargado el producto en la despensa (kg, litro, docena…).
+ *
+ * Devuelve null cuando no hay forma honesta de convertir: 200 g de arroz contra
+ * un stock en "paquetes" depende de cuánto trae el paquete, y una cucharada de
+ * aceite contra una "botella" no tiene sentido descontarla. En esos casos no se
+ * toca el stock: se le avisa a la persona para que lo revise.
+ */
+export function convertirAUnidadDeStock(
+  cantidad: number,
+  unidadPlan: string,
+  unidadStock: string,
+): number | null {
+  if (unidadPlan === 'unidad') {
+    if (unidadStock === 'unidad') return cantidad;
+    if (unidadStock === 'docena') return cantidad / 12;
+    return null;
+  }
+  if (unidadPlan === 'g') {
+    if (unidadStock === 'g') return cantidad;
+    if (unidadStock === 'kg') return cantidad / 1000;
+    return null;
+  }
+  if (unidadPlan === 'ml') {
+    if (unidadStock === 'ml') return cantidad;
+    if (unidadStock === 'litro') return cantidad / 1000;
+    return null;
+  }
+  return null;
+}

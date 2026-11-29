@@ -1,4 +1,11 @@
-import type { Actividad, Momento, Objetivo, PlanMeal, Sexo } from '@/api/diet.api';
+import type {
+  Actividad,
+  Momento,
+  MovimientoStock,
+  Objetivo,
+  PlanMeal,
+  Sexo,
+} from '@/api/diet.api';
 import type { TipoUbicacion } from '@/api/pantry.api';
 
 export const MOMENTO_LABEL: Record<Momento, string> = {
@@ -153,3 +160,18 @@ export const DESPENSA_RAPIDA: { ubicacion: TipoUbicacion; titulo: string; produc
     productos: ['Pollo', 'Carne picada', 'Verduras congeladas'],
   },
 ];
+
+/**
+ * Texto para avisar qué se movió en la Alacena al marcar una comida.
+ * null si no hay nada que contar.
+ */
+export function mensajeStock(stock: MovimientoStock): { texto: string; revisar: string | null } | null {
+  const lista = stock.productos.map((p) => `${p.nombre} (${p.cantidadTexto})`).join(', ');
+  const revisar = stock.revisar.length
+    ? `Revisá cuánto te queda de ${stock.revisar.join(', ')}: la receta lo mide distinto que tu Alacena (por ejemplo, gramos contra paquetes) y no sabemos cuánto usaste.`
+    : null;
+
+  if (stock.accion === 'descontado') return { texto: `Descontamos de tu Alacena: ${lista}.`, revisar };
+  if (stock.accion === 'devuelto') return { texto: `Devolvimos a tu Alacena: ${lista}.`, revisar: null };
+  return revisar ? { texto: 'No había nada para descontar automáticamente.', revisar } : null;
+}

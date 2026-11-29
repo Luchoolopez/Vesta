@@ -417,6 +417,13 @@ POST   /api/diet/meals/:id/steps       receta paso a paso con IA (solo la 1ª ve
   se piden al abrir cada comida y se guardan.
 - **Semana**: lunes a viernes arma la semana en curso; sábado y domingo, la que
   viene. Se guarda solo el último plan.
+- **Marcar una comida como hecha descuenta de la Alacena** (`diet.service.updateMeal`):
+  busca cada ingrediente en la despensa (`buscarEnDespensa`) y descuenta solo si
+  la unidad se puede convertir con certeza (g↔kg, ml↔litro, unidad↔docena).
+  Gramos contra "paquete"/"unidad" no se adivinan: vuelven en `revisar` para que
+  la persona lo ajuste. Nunca deja stock negativo, crea `ConsumptionLog` y anota el
+  historial. Lo descontado se guarda en `meal_plan_meals.descontado`; destildar lo
+  devuelve exacto y borra esos consumos. Marcar dos veces no descuenta dos veces.
 - **Compras**: suma cantidades de la semana por ingrediente (singular/plural
   unificado en `utils/ingredientes.ts`), descarta despensa y básicos (sal, agua,
   pimienta) y marca lo que ya está pendiente en alguna lista.

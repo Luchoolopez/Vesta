@@ -1,7 +1,8 @@
 {
+  "id": "/",
   "name": "Vesta",
   "short_name": "Vesta",
-  "description": "Organizá la alacena y la lista de compras de tu hogar.",
+  "description": "Tu plan de comidas semanal, conectado con la despensa y la lista de compras de tu casa.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

@@ -131,6 +131,19 @@ export function useToggleMeal() {
 
       return { anterior };
     },
+    onSuccess: (comida) => {
+      const { stock, ...detalle } = comida;
+      queryClient.setQueryData(queryKeys.dietMeal(comida.id), detalle);
+      if (stock.accion === 'ninguno') return;
+      // Cambió la Alacena: todo lo que depende del stock se vuelve a pedir,
+      // incluidos los "faltan X ingredientes" del plan.
+      void queryClient.invalidateQueries({ queryKey: ['pantry'] });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.locations });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.shopping });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.alerts });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.dietPlan });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.dietShopping });
+    },
     onError: (_err, { id, completada }, ctx) => {
       if (ctx?.anterior !== undefined) queryClient.setQueryData(queryKeys.dietPlan, ctx.anterior);
       queryClient.setQueryData<MealDetail>(queryKeys.dietMeal(id), (comida) =>
