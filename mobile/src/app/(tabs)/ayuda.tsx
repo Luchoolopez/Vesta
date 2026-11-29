@@ -49,6 +49,7 @@ const SECCIONES: Seccion[] = [
       'Cuando comas algo, tocá el círculo de la derecha: ves cuántas calorías llevás en el día y descontamos de tu Alacena lo que usó la receta (si te equivocás, destildala y se devuelve).',
       'Lo que tenés cargado por paquete, lata o botella no lo descontamos solos (no sabemos cuánto trae): te avisamos para que lo revises.',
       'Si armás el plan un sábado o domingo, empieza el lunes siguiente. Podés armar otra semana cuando quieras.',
+      'Anotá tu peso una vez por semana desde la tarjeta «Tu peso»: vas a ver la evolución en un gráfico y, como las calorías dependen del peso, tu objetivo se actualiza solo para el próximo plan.',
       'Para cambiar tus datos o preferencias, tocá el ícono de ajustes arriba a la derecha o entrá desde Perfil.',
     ],
   },

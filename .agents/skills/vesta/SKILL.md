@@ -422,6 +422,12 @@ POST   /api/diet/meals/:id/steps       receta paso a paso con IA (solo la 1ª ve
   persona) y las cantidades se multiplican **al leer** (`escalar`): detalle,
   compras y descuento de stock. Cambiar las porciones no requiere rearmar el plan;
   los pasos se vuelven a pedir si `pasos_porciones` no coincide.
+- **Seguimiento del peso** (`weight_logs`, uno por persona y día; `weight.service`):
+  el peso del perfil es siempre el del último registro y con él se recalculan las
+  calorías objetivo (aplican al próximo plan). El cuestionario anota el peso
+  inicial. El ritmo semanal es la pendiente de una regresión sobre las últimas 4
+  semanas (necesita ≥ 7 días de datos); avisa si se baja > 1 kg/semana.
+  `GET/POST /api/diet/weight`, `DELETE /api/diet/weight/:id`.
 - **Marcar una comida como hecha descuenta de la Alacena** (`diet.service.updateMeal`):
   busca cada ingrediente en la despensa (`buscarEnDespensa`) y descuenta solo si
   la unidad se puede convertir con certeza (g↔kg, ml↔litro, unidad↔docena).

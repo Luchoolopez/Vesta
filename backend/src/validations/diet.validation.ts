@@ -22,6 +22,16 @@ export const nutritionProfileSchema = z.object({
 /** Lo que llega (antes de los defaults de Zod): `porciones` es opcional. */
 export type NutritionProfileInput = z.input<typeof nutritionProfileSchema>;
 
+/** Registrar el peso de un día (por defecto, hoy). */
+export const weightLogSchema = z.object({
+  pesoKg: z.number().min(30).max(300),
+  fecha: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, 'La fecha debe ser YYYY-MM-DD')
+    .optional(),
+});
+export type WeightLogInput = z.infer<typeof weightLogSchema>;
+
 /** Seguimiento: marcar una comida como hecha (o deshacerlo). */
 export const updateMealSchema = z.object({
   completada: z.boolean(),

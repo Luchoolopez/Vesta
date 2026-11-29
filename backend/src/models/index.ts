@@ -16,6 +16,7 @@ import { Recipe } from './Recipe.model.js';
 import { NutritionProfile } from './NutritionProfile.model.js';
 import { MealPlan } from './MealPlan.model.js';
 import { MealPlanMeal } from './MealPlanMeal.model.js';
+import { WeightLog } from './WeightLog.model.js';
 
 // ===== Asociaciones =====
 Household.hasMany(User, { foreignKey: 'householdId', as: 'members', onDelete: 'CASCADE' });
@@ -111,6 +112,9 @@ MealPlan.belongsTo(User, { foreignKey: 'userId', as: 'user' });
 
 MealPlan.hasMany(MealPlanMeal, { foreignKey: 'planId', as: 'comidas', onDelete: 'CASCADE' });
 MealPlanMeal.belongsTo(MealPlan, { foreignKey: 'planId', as: 'plan' });
+
+User.hasMany(WeightLog, { foreignKey: 'userId', as: 'pesos', onDelete: 'CASCADE' });
+WeightLog.belongsTo(User, { foreignKey: 'userId', as: 'user' });
 
 /**
  * Reparte los ítems sueltos en una lista, para las bases que se crearon cuando
@@ -242,4 +246,5 @@ export {
   NutritionProfile,
   MealPlan,
   MealPlanMeal,
+  WeightLog,
 };

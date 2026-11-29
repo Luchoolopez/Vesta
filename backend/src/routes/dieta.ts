@@ -7,6 +7,7 @@ import {
   addPlanShoppingSchema,
   nutritionProfileSchema,
   updateMealSchema,
+  weightLogSchema,
 } from '../validations/diet.validation.js';
 
 const router = Router();
@@ -15,6 +16,11 @@ router.use(authenticate);
 // Perfil nutricional (cuestionario)
 router.get('/profile', controller.getProfile);
 router.put('/profile', validate(nutritionProfileSchema), controller.saveProfile);
+
+// Seguimiento del peso
+router.get('/weight', controller.getWeight);
+router.post('/weight', validate(weightLogSchema), controller.addWeight);
+router.delete('/weight/:id', controller.removeWeight);
 
 // Plan semanal
 router.get('/plan', controller.getPlan);

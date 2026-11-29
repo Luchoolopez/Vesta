@@ -1,6 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   addPlanShopping,
+  addWeight,
+  getWeight,
+  removeWeight,
   generateMealPlan,
   generateMealSteps,
   getMeal,
@@ -151,4 +154,33 @@ export function useToggleMeal() {
       );
     },
   });
+}
+
+// ===== Peso =====
+
+export function useWeight() {
+  return useQuery({ queryKey: queryKeys.dietWeight, queryFn: getWeight });
+}
+
+/** Al cambiar el peso cambia el perfil (y quizá las calorías objetivo). */
+function useWeightMutation<T>(fn: (arg: T) => ReturnType<typeof addWeight>) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: fn,
+    onSuccess: (r) => {
+      const { objetivoCambio: _cambio, ...resumen } = r;
+      queryClient.setQueryData(queryKeys.dietWeight, resumen);
+      void queryClient.invalidateQueries({ queryKey: queryKeys.dietProfile });
+    },
+  });
+}
+
+export function useAddWeight() {
+  return useWeightMutation(({ pesoKg, fecha }: { pesoKg: number; fecha?: string }) =>
+    addWeight(pesoKg, fecha),
+  );
+}
+
+export function useRemoveWeight() {
+  return useWeightMutation((id: number) => removeWeight(id));
 }

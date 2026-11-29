@@ -17,6 +17,7 @@ import {
   useMealPlan,
   useNutritionProfile,
   useToggleMeal,
+  useWeight,
 } from '@/hooks/useDiet';
 import { ApiError } from '@/api/client';
 import type { MovimientoStock, NutritionProfile } from '@/api/diet.api';
@@ -31,6 +32,8 @@ import {
 import { colors, fonts, fontSizes, radii, shadows, sizes, spacing } from '@/theme';
 import { DaySummaryCard } from './DaySummaryCard';
 import { GeneratingCard } from './GeneratingCard';
+import { RegisterWeightSheet } from './RegisterWeightSheet';
+import { WeightCard } from './WeightCard';
 import { MealCard } from './MealCard';
 import { PlanShoppingSheet } from './PlanShoppingSheet';
 import { StockAviso } from './StockAviso';
@@ -51,6 +54,9 @@ export function WeeklyPlan() {
   const plan = useMealPlan();
   const generate = useGenerateMealPlan();
   const toggle = useToggleMeal();
+  const peso = useWeight();
+  const [registrarPeso, setRegistrarPeso] = useState(false);
+  const [avisoPeso, setAvisoPeso] = useState<string | null>(null);
 
   const [diaElegido, setDiaElegido] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -75,6 +81,7 @@ export function WeeklyPlan() {
 
   const refreshing = (plan.isRefetching || profile.isRefetching) && !plan.isLoading;
   const onRefresh = () => {
+    void peso.refetch();
     void plan.refetch();
     void profile.refetch();
   };
@@ -183,6 +190,15 @@ export function WeeklyPlan() {
           </Text>
         ) : null}
 
+        {peso.data ? (
+          <WeightCard peso={peso.data} onRegistrar={() => setRegistrarPeso(true)} />
+        ) : null}
+        {avisoPeso ? (
+          <Text variant="caption" color={colors.brand} style={styles.centrado}>
+            {avisoPeso}
+          </Text>
+        ) : null}
+
         <View style={styles.acciones}>
           <Button
             title={p.vigente ? 'Armar otra semana' : 'Armar el plan de esta semana'}
@@ -224,6 +240,16 @@ export function WeeklyPlan() {
           </Text>
         ) : null}
       </ScrollView>
+
+      <RegisterWeightSheet
+        visible={registrarPeso}
+        ultimoKg={peso.data?.actual?.pesoKg ?? null}
+        onClose={() => setRegistrarPeso(false)}
+        onSaved={(mensaje) => {
+          setRegistrarPeso(false);
+          setAvisoPeso(mensaje);
+        }}
+      />
 
       <PlanShoppingSheet
         visible={comprasVisible}

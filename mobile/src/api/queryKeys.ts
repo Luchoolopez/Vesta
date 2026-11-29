@@ -17,6 +17,7 @@ export const queryKeys = {
   dietPlan: ['diet', 'plan'] as const,
   dietShopping: ['diet', 'plan', 'shopping'] as const,
   dietMeal: (id: number | null) => ['diet', 'meal', id] as const,
+  dietWeight: ['diet', 'weight'] as const,
   /** Borrador del recibo leído por la IA, entre escanear y confirmar. */
   receiptDraft: ['receipt', 'draft'] as const,
 };

@@ -180,3 +180,49 @@ export function mensajeStock(stock: MovimientoStock): { texto: string; revisar: 
 export function personas(n: number): string {
   return `${n} ${n === 1 ? 'persona' : 'personas'}`;
 }
+
+// ===== Peso =====
+
+/** "82,4 kg". */
+export function formatearKg(kg: number): string {
+  return `${String(Math.round(kg * 10) / 10).replace('.', ',')} kg`;
+}
+
+/** "−2,5 kg" / "+1 kg" / "0 kg" (con signo menos tipográfico). */
+export function formatearCambioKg(kg: number): string {
+  const abs = String(Math.round(Math.abs(kg) * 10) / 10).replace('.', ',');
+  if (kg === 0) return '0 kg';
+  return `${kg < 0 ? '−' : '+'}${abs} kg`;
+}
+
+/** "30 nov" desde `YYYY-MM-DD`. */
+export function fechaCorta(fecha: string): string {
+  const [a, m, d] = fecha.split('-').map(Number);
+  const f = new Date(Date.UTC(a, m - 1, d));
+  return `${f.getUTCDate()} ${MESES[f.getUTCMonth()]}`;
+}
+
+/**
+ * ¿El cambio va en la dirección del objetivo? Define si se muestra como logro o
+ * no: bajar es bueno para quien quiere bajar y malo para quien quiere subir.
+ */
+export function cambioEsBueno(cambioKg: number, objetivo: Objetivo | null): boolean | null {
+  if (cambioKg === 0 || !objetivo) return null;
+  if (objetivo === 'bajar') return cambioKg < 0;
+  if (objetivo === 'subir') return cambioKg > 0;
+  return Math.abs(cambioKg) <= 1; // mantener: poca variación es lo esperado
+}
+
+/**
+ * Marcas "redondas" para el eje de kilos: entre 3 y 5, con un paso de 0,5 / 1 /
+ * 2 / 5 kg según el rango, y un margen para que la línea no toque los bordes.
+ */
+export function marcasEjeKg(min: number, max: number): number[] {
+  const rango = Math.max(max - min, 1);
+  const paso = [0.5, 1, 2, 5, 10].find((p) => rango / p <= 4) ?? 20;
+  const desde = Math.floor((min - paso * 0.25) / paso) * paso;
+  const hasta = Math.ceil((max + paso * 0.25) / paso) * paso;
+  const marcas: number[] = [];
+  for (let v = desde; v <= hasta + 1e-9; v += paso) marcas.push(Math.round(v * 10) / 10);
+  return marcas;
+}

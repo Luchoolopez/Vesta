@@ -1,5 +1,6 @@
 import { asyncHandler } from '../utils/asyncHandler.js';
 import * as service from '../services/diet.service.js';
+import * as peso from '../services/weight.service.js';
 
 export const getProfile = asyncHandler(async (req, res) => {
   res.json(await service.getProfile(req.auth!.userId));
@@ -44,4 +45,16 @@ export const updateMeal = asyncHandler(async (req, res) => {
       req.body,
     ),
   );
+});
+
+export const getWeight = asyncHandler(async (req, res) => {
+  res.json(await peso.resumen(req.auth!.userId));
+});
+
+export const addWeight = asyncHandler(async (req, res) => {
+  res.status(201).json(await peso.registrar(req.auth!.userId, req.body));
+});
+
+export const removeWeight = asyncHandler(async (req, res) => {
+  res.json(await peso.borrar(req.auth!.userId, Number(req.params.id)));
 });

@@ -27,6 +27,7 @@ import {
   estaEnDespensa,
 } from '../utils/ingredientes.js';
 import * as actividad from './activity.service.js';
+import { registrarDesdePerfil } from './weight.service.js';
 import type {
   AddPlanShoppingInput,
   NutritionProfileInput,
@@ -105,6 +106,9 @@ export async function saveProfile(userId: number, input: NutritionProfileInput) 
   const perfil = existente
     ? await existente.update(datos)
     : await NutritionProfile.create({ userId, ...datos });
+
+  // El peso del cuestionario es el primer punto del gráfico de seguimiento.
+  await registrarDesdePerfil(userId, perfil.pesoKg);
 
   return conCalculo(perfil);
 }

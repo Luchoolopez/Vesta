@@ -88,6 +88,7 @@ export default function TabLayout() {
       <Tabs.Screen name="recibo-confirmar" options={{ href: null }} />
       <Tabs.Screen name="alertas" options={{ href: null }} />
       <Tabs.Screen name="ayuda" options={{ href: null }} />
+      <Tabs.Screen name="peso" options={{ href: null }} />
     </Tabs>
   );
 }

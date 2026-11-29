@@ -159,3 +159,46 @@ export function setMealDone(id: number, completada: boolean) {
     body: { completada },
   });
 }
+
+// ===== Seguimiento del peso =====
+
+export interface WeightEntry {
+  id: number;
+  /** `YYYY-MM-DD`. */
+  fecha: string;
+  pesoKg: number;
+}
+
+export interface WeightSummary {
+  /** Últimos 6 meses, del más viejo al más nuevo. */
+  registros: WeightEntry[];
+  actual: WeightEntry | null;
+  /** El primer registro de todos. */
+  inicial: { fecha: string; pesoKg: number } | null;
+  /** Actual menos inicial (negativo = bajó). */
+  cambioKg: number | null;
+  imc: number | null;
+  objetivo: Objetivo | null;
+  /** Kg por semana en las últimas 4 semanas; null si no hay datos suficientes. */
+  tendenciaSemanal: number | null;
+  diasDesdeUltimo: number | null;
+  /** Si el ritmo es demasiado rápido, el porqué. */
+  aviso: string | null;
+}
+
+/** Al registrar o borrar puede cambiar el objetivo de calorías (depende del peso). */
+export type WeightChange = WeightSummary & {
+  objetivoCambio: { anterior: number; nuevo: number } | null;
+};
+
+export function getWeight() {
+  return api<WeightSummary>('/diet/weight');
+}
+
+export function addWeight(pesoKg: number, fecha?: string) {
+  return api<WeightChange>('/diet/weight', { method: 'POST', body: { pesoKg, fecha } });
+}
+
+export function removeWeight(id: number) {
+  return api<WeightChange>(`/diet/weight/${id}`, { method: 'DELETE' });
+}

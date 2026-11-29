@@ -367,4 +367,20 @@ CREATE TABLE IF NOT EXISTS meal_plan_meals (
     REFERENCES meal_plans (id) ON DELETE CASCADE ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
+-- ------------------------------------------------------------
+-- Dieta: seguimiento del peso (uno por persona y por día)
+-- ------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS weight_logs (
+  id          INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  user_id     INT UNSIGNED NOT NULL,
+  fecha       DATE NOT NULL,
+  peso_kg     DECIMAL(5,1) NOT NULL,
+  created_at  DATETIME NULL,
+  updated_at  DATETIME NULL,
+  PRIMARY KEY (id),
+  UNIQUE KEY uniq_weight_logs_user_fecha (user_id, fecha),
+  CONSTRAINT fk_weight_logs_user FOREIGN KEY (user_id)
+    REFERENCES users (id) ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
 SET FOREIGN_KEY_CHECKS = 1;
