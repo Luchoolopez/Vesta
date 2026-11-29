@@ -43,7 +43,8 @@ const SECCIONES: Seccion[] = [
     puntos: [
       'Completá el cuestionario: edad, altura, peso, cuánto te movés, qué querés lograr, qué no te gusta y si tenés restricciones o alergias.',
       'Con esos datos calculamos tus calorías diarias con una fórmula estándar (Mifflin-St Jeor). Si sos menor de 18 o tenés bajo peso, no te armamos un plan para bajar.',
-      'La IA arma 7 días con 3 o 4 comidas por día, para 1 porción, aprovechando lo que ya tenés en la Alacena.',
+      'La IA arma 7 días con 3 o 4 comidas por día, aprovechando lo que ya tenés en la Alacena.',
+      'Si cocinás para más personas, decilo en el cuestionario: las calorías siguen siendo las tuyas, pero las recetas, la lista de compras y lo que se descuenta de la Alacena vienen para todos.',
       'Tocá un día del calendario para ver sus comidas, y una comida para ver los ingredientes y la receta paso a paso.',
       'Cuando comas algo, tocá el círculo de la derecha: ves cuántas calorías llevás en el día y descontamos de tu Alacena lo que usó la receta (si te equivocás, destildala y se devuelve).',
       'Lo que tenés cargado por paquete, lata o botella no lo descontamos solos (no sabemos cuánto trae): te avisamos para que lo revises.',

@@ -20,7 +20,14 @@ import {
 } from '@/hooks/useDiet';
 import { ApiError } from '@/api/client';
 import type { MovimientoStock, NutritionProfile } from '@/api/diet.api';
-import { OBJETIVO_LABEL, formatearKcal, resumenDia, tituloDia, fechaDelDia } from '@/utils/dieta';
+import {
+  OBJETIVO_LABEL,
+  formatearKcal,
+  personas,
+  resumenDia,
+  tituloDia,
+  fechaDelDia,
+} from '@/utils/dieta';
 import { colors, fonts, fontSizes, radii, shadows, sizes, spacing } from '@/theme';
 import { DaySummaryCard } from './DaySummaryCard';
 import { GeneratingCard } from './GeneratingCard';
@@ -161,7 +168,9 @@ export function WeeklyPlan() {
             </Text>
             <Text variant="caption">
               {p.faltantes > 0
-                ? 'Revisalos y mandalos a tu lista de compras'
+                ? p.porciones > 1
+                  ? `Cantidades para ${personas(p.porciones)}. Mandalos a tu lista de compras`
+                  : 'Revisalos y mandalos a tu lista de compras'
                 : 'Lo comparamos con tu despensa'}
             </Text>
           </View>
@@ -291,8 +300,9 @@ function SinPlan({ perfil, onGenerate }: { perfil: NutritionProfile; onGenerate:
         <Text variant="caption">por día · {OBJETIVO_LABEL[perfil.calculo.objetivoAplicado]}</Text>
       </View>
       <Text style={styles.heroTexto}>
-        Ahora armamos tu semana: {perfil.comidasPorDia} comidas por día, aprovechando lo que ya
-        tenés en la despensa.
+        Ahora armamos tu semana: {perfil.comidasPorDia} comidas por día
+        {perfil.porciones > 1 ? `, con cantidades para ${personas(perfil.porciones)}` : ''},
+        aprovechando lo que ya tenés en la despensa.
       </Text>
       <Button
         title="Armar mi semana"

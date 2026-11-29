@@ -163,19 +163,39 @@ async function backfillShoppingLists(): Promise<void> {
 }
 
 /**
- * `meal_plan_meals.descontado` llegó después que la tabla. `sync()` sin alter no
- * agrega columnas a tablas existentes, así que se agrega acá. Idempotente.
+ * Agrega una columna que llegó después que su tabla. `sync()` sin alter no
+ * agrega columnas a tablas existentes, así que se hace acá. Idempotente: si la
+ * tabla no existe (instalación nueva, la crea `sync`) o la columna ya está, no
+ * hace nada.
  */
-async function agregarColumnaDescontado(): Promise<void> {
+async function asegurarColumna(
+  tabla: string,
+  columna: string,
+  definicion: Parameters<ReturnType<typeof sequelize.getQueryInterface>['addColumn']>[2],
+): Promise<void> {
   const qi = sequelize.getQueryInterface();
   const tablas = await qi.showAllTables();
-  if (!tablas.includes('meal_plan_meals')) return; // instalación nueva: la crea sync
+  if (!tablas.includes(tabla)) return;
 
-  const columnas = await qi.describeTable('meal_plan_meals');
-  if ('descontado' in columnas) return;
+  const columnas = await qi.describeTable(tabla);
+  if (columna in columnas) return;
 
-  await qi.addColumn('meal_plan_meals', 'descontado', { type: DataTypes.JSON, allowNull: true });
-  console.log('✅ meal_plan_meals.descontado agregada');
+  await qi.addColumn(tabla, columna, definicion);
+  console.log(`✅ ${tabla}.${columna} agregada`);
+}
+
+/** Columnas de la dieta que se sumaron después de crear sus tablas. */
+async function migrarDieta(): Promise<void> {
+  await asegurarColumna('meal_plan_meals', 'descontado', { type: DataTypes.JSON, allowNull: true });
+  await asegurarColumna('meal_plan_meals', 'pasos_porciones', {
+    type: DataTypes.INTEGER,
+    allowNull: true,
+  });
+  await asegurarColumna('nutrition_profiles', 'porciones', {
+    type: DataTypes.INTEGER,
+    allowNull: false,
+    defaultValue: 1,
+  });
 }
 
 /**
@@ -192,7 +212,7 @@ async function agregarColumnaDescontado(): Promise<void> {
  */
 export async function syncModels(): Promise<void> {
   await backfillShoppingLists();
-  await agregarColumnaDescontado();
+  await migrarDieta();
 
   if (config.db.sync === 'alter') {
     console.warn('⚠️  DB_SYNC=alter: Sequelize va a modificar el schema. No usar en producción.');

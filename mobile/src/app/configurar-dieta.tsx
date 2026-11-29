@@ -4,7 +4,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { Check, ChevronLeft, Info, Plus, Salad, X } from 'lucide-react-native';
 import { FormScreen } from '@/components/FormScreen';
 import { GeneratingCard } from '@/components/diet/GeneratingCard';
-import { Button, Chip, Input, LocationIcon, Text } from '@/components/ui';
+import { Button, Chip, Input, LocationIcon, Stepper, Text } from '@/components/ui';
 import {
   useGenerateMealPlan,
   useMealPlan,
@@ -18,6 +18,7 @@ import type { TipoUbicacion } from '@/api/pantry.api';
 import type { Actividad, NutritionProfile, Objetivo, Sexo } from '@/api/diet.api';
 import {
   OBJETIVO_LABEL,
+  personas,
   OPCIONES_ACTIVIDAD,
   OPCIONES_OBJETIVO,
   OPCIONES_SEXO,
@@ -58,6 +59,7 @@ interface Borrador {
   noLeGustan: string[];
   restricciones: string[];
   comidasPorDia: 3 | 4;
+  porciones: number;
 }
 
 const VACIO: Borrador = {
@@ -70,6 +72,7 @@ const VACIO: Borrador = {
   noLeGustan: [],
   restricciones: [],
   comidasPorDia: 3,
+  porciones: 1,
 };
 
 function desdePerfil(p: NutritionProfile): Borrador {
@@ -83,6 +86,7 @@ function desdePerfil(p: NutritionProfile): Borrador {
     noLeGustan: p.noLeGustan,
     restricciones: p.restricciones,
     comidasPorDia: p.comidasPorDia,
+    porciones: p.porciones ?? 1,
   };
 }
 
@@ -206,6 +210,7 @@ export default function ConfigurarDieta() {
         actividad: b.actividad as Actividad,
         objetivo: b.objetivo as Objetivo,
         comidasPorDia: b.comidasPorDia,
+        porciones: b.porciones,
         noLeGustan: b.noLeGustan,
         restricciones: b.restricciones,
       });
@@ -424,6 +429,23 @@ export default function ConfigurarDieta() {
                 detalle="Desayuno, almuerzo, merienda y cena"
                 selected={b.comidasPorDia === 4}
                 onPress={() => set('comidasPorDia', 4)}
+              />
+            </View>
+
+            <View style={styles.personas}>
+              <View style={styles.flex}>
+                <Text style={styles.opcionLabel}>¿Para cuántas personas cocinás?</Text>
+                <Text style={styles.opcionDetalle}>
+                  Las calorías son las tuyas; ajustamos las cantidades de las recetas y la lista de
+                  compras para todos.
+                </Text>
+              </View>
+              <Stepper
+                compact
+                value={b.porciones}
+                min={1}
+                max={10}
+                onChange={(n) => set('porciones', n)}
               />
             </View>
           </Pregunta>
@@ -752,6 +774,12 @@ function Resumen({ perfil }: { perfil: NutritionProfile }) {
         </View>
       ) : null}
 
+      {perfil.porciones > 1 ? (
+        <Text variant="caption" style={styles.centrado}>
+          Las recetas y la lista de compras van a venir para {personas(perfil.porciones)}.
+        </Text>
+      ) : null}
+
       <Text style={styles.disclaimer}>
         Es una estimación orientativa (fórmula de Mifflin-St Jeor). No reemplaza la consulta con un
         profesional de la nutrición.
@@ -896,6 +924,17 @@ const styles = StyleSheet.create({
   },
   opcionLabelSel: {
     color: colors.brand,
+  },
+  personas: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xl,
+    paddingHorizontal: spacing['3xl'],
+    paddingVertical: spacing['2xl'],
+    backgroundColor: colors.surface,
+    borderWidth: 1.5,
+    borderColor: colors.border,
+    borderRadius: radii.input,
   },
   opcionDetalle: {
     fontFamily: fonts.bodyRegular,

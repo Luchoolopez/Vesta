@@ -449,10 +449,13 @@ export async function generateMealPlan(pedido: PedidoPlan): Promise<MealAiDTO[]>
 /** Pasos de preparación de una comida puntual del plan. */
 export async function generateMealSteps(comida: {
   titulo: string;
+  /** Ya multiplicados por las porciones. */
   ingredientes: IngredientePlan[];
+  porciones: number;
 }): Promise<string[]> {
+  const paraCuantos = comida.porciones === 1 ? '1 porción' : `${comida.porciones} porciones`;
   const prompt = [
-    'Sos cocinero. Escribí la preparación paso a paso de esta receta, para 1 porción.',
+    `Sos cocinero. Escribí la preparación paso a paso de esta receta, para ${paraCuantos}.`,
     `Receta: ${comida.titulo}.`,
     `Ingredientes: ${comida.ingredientes
       .map((i) => `${i.nombre} (${i.cantidad} ${i.unidad})`)

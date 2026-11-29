@@ -308,6 +308,8 @@ CREATE TABLE IF NOT EXISTS nutrition_profiles (
   actividad          ENUM('sedentaria','ligera','moderada','intensa') NOT NULL,
   objetivo           ENUM('bajar','mantener','subir') NOT NULL,
   comidas_por_dia    INT NOT NULL DEFAULT 3,
+  -- Para cuántas personas se cocina (multiplica cantidades, no calorías).
+  porciones          INT NOT NULL DEFAULT 1,
   no_le_gustan       JSON NOT NULL,
   restricciones      JSON NOT NULL,
   calorias_objetivo  INT NOT NULL,
@@ -348,6 +350,7 @@ CREATE TABLE IF NOT EXISTS meal_plan_meals (
   descripcion      VARCHAR(300) NULL,
   ingredientes     JSON NOT NULL,
   pasos            JSON NULL,
+  pasos_porciones  INT NULL,
   calorias         INT NOT NULL,
   proteinas_g      INT NOT NULL,
   carbohidratos_g  INT NOT NULL,

@@ -14,10 +14,13 @@ export const nutritionProfileSchema = z.object({
   actividad: z.enum(ACTIVIDADES),
   objetivo: z.enum(OBJETIVOS),
   comidasPorDia: z.union([z.literal(3), z.literal(4)]),
+  /** Para cuántas personas se cocina. */
+  porciones: z.number().int().min(1).max(10).default(1),
   noLeGustan: z.array(preferencia).max(40).default([]),
   restricciones: z.array(preferencia).max(20).default([]),
 });
-export type NutritionProfileInput = z.infer<typeof nutritionProfileSchema>;
+/** Lo que llega (antes de los defaults de Zod): `porciones` es opcional. */
+export type NutritionProfileInput = z.input<typeof nutritionProfileSchema>;
 
 /** Seguimiento: marcar una comida como hecha (o deshacerlo). */
 export const updateMealSchema = z.object({

@@ -37,6 +37,12 @@ export class NutritionProfile extends Model<
   declare objetivo: Objetivo;
   /** 3 (desayuno, almuerzo, cena) o 4 (+ merienda). */
   declare comidasPorDia: number;
+  /**
+   * Para cuántas personas se cocina. Las calorías siguen siendo por persona (la
+   * dieta es de quien completó el perfil); esto multiplica las cantidades de la
+   * receta, la lista de compras y lo que se descuenta de la Alacena.
+   */
+  declare porciones: CreationOptional<number>;
   /** Comidas o ingredientes que no le gustan ("Pescado", "Berenjena"). */
   declare noLeGustan: string[];
   /** Restricciones y alergias ("Vegetariano", "Sin TACC", "Maní"). */
@@ -68,6 +74,7 @@ NutritionProfile.init(
     actividad: { type: DataTypes.ENUM(...ACTIVIDADES), allowNull: false },
     objetivo: { type: DataTypes.ENUM(...OBJETIVOS), allowNull: false },
     comidasPorDia: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 3 },
+    porciones: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 1 },
     noLeGustan: { type: DataTypes.JSON, allowNull: false, defaultValue: [] },
     restricciones: { type: DataTypes.JSON, allowNull: false, defaultValue: [] },
     caloriasObjetivo: { type: DataTypes.INTEGER, allowNull: false },

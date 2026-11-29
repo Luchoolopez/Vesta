@@ -92,7 +92,11 @@ export default function ComidaDetalle() {
                 <Stat valor={`${comida.grasasG} g`} label="Grasas" />
               </View>
               {comida.tiempoMinutos ? (
-                <Text style={styles.tiempo}>⏱️ {comida.tiempoMinutos} min · 1 porción</Text>
+                <Text style={styles.tiempo}>
+                  ⏱️ {comida.tiempoMinutos} min ·{' '}
+                  {comida.porciones === 1 ? '1 porción' : `${comida.porciones} porciones`}
+                  {comida.porciones > 1 ? ' (las calorías son por persona)' : ''}
+                </Text>
               ) : null}
             </View>
 

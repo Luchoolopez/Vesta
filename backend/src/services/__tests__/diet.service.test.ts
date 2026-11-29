@@ -386,3 +386,61 @@ describe('marcar una comida descuenta de la Alacena', () => {
     expect(r.stock).toEqual({ accion: 'ninguno', productos: [], revisar: [] });
   });
 });
+
+describe('porciones (cocinar para varias personas)', () => {
+  beforeEach(() => {
+    mockedPlan.mockResolvedValue(semana());
+  });
+
+  it('multiplica la lista de compras, no las calorías', async () => {
+    await diet.saveProfile(userId, { ...perfil, porciones: 3 });
+    const plan = await diet.generatePlan(userId, householdId);
+
+    expect(plan?.porciones).toBe(3);
+    expect(plan?.comidas[1].calorias).toBe(500); // por persona, igual que con 1
+
+    const { faltantes, porciones } = await diet.getShopping(userId, householdId);
+    expect(porciones).toBe(3);
+    const pollo = faltantes.find((f) => f.nombre === 'Pechuga de pollo');
+    expect(pollo?.cantidadTexto).toBe('3,2 kg'); // 150 g × 7 días × 3 personas
+  });
+
+  it('muestra los ingredientes de la comida para todas las porciones', async () => {
+    await diet.saveProfile(userId, { ...perfil, porciones: 2 });
+    const plan = await diet.generatePlan(userId, householdId);
+    const cena = plan!.comidas.find((c) => c.dia === 0 && c.momento === 'cena')!;
+
+    const detalle = await diet.getMeal(userId, householdId, cena.id);
+    expect(detalle.porciones).toBe(2);
+    expect(detalle.ingredientes.find((i) => i.nombre === 'Huevos')?.cantidadTexto).toBe('4 unidades');
+    expect(detalle).not.toHaveProperty('pasosPorciones');
+  });
+
+  it('pide la receta otra vez si cambian las porciones', async () => {
+    await diet.saveProfile(userId, perfil);
+    const plan = await diet.generatePlan(userId, householdId);
+    const id = plan!.comidas[0].id;
+    mockedSteps.mockResolvedValue(['Paso']);
+
+    await diet.generateMealSteps(userId, householdId, id);
+    await diet.generateMealSteps(userId, householdId, id); // misma porción: no repite
+    expect(mockedSteps).toHaveBeenCalledTimes(1);
+
+    await diet.saveProfile(userId, { ...perfil, porciones: 4 });
+    await diet.generateMealSteps(userId, householdId, id);
+    expect(mockedSteps).toHaveBeenCalledTimes(2);
+    const pedido = mockedSteps.mock.calls[1][0];
+    expect(pedido.porciones).toBe(4);
+    expect(pedido.ingredientes.find((i) => i.nombre === 'Avena')?.cantidad).toBe(160); // 40 g × 4
+  });
+
+  it('al marcar la comida descuenta lo de todas las porciones', async () => {
+    await diet.saveProfile(userId, { ...perfil, porciones: 2 });
+    const plan = await diet.generatePlan(userId, householdId);
+    const cena = plan!.comidas.find((c) => c.dia === 0 && c.momento === 'cena')!;
+    const huevos = await addStock('Huevo', 6);
+
+    await diet.updateMeal(userId, householdId, cena.id, { completada: true });
+    expect(await stockDe(huevos)).toBe(2); // 2 huevos × 2 personas
+  });
+});

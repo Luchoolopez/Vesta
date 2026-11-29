@@ -49,6 +49,11 @@ export class MealPlanMeal extends Model<
    * tardaba demasiado y la mayoría nunca se abre.
    */
   declare pasos: CreationOptional<string[] | null>;
+  /**
+   * Para cuántas porciones se escribieron los pasos ("batí los 6 huevos"). Si
+   * después cambian las porciones del perfil, la receta se vuelve a pedir.
+   */
+  declare pasosPorciones: CreationOptional<number | null>;
   declare calorias: number;
   declare proteinasG: number;
   declare carbohidratosG: number;
@@ -72,6 +77,7 @@ MealPlanMeal.init(
     descripcion: { type: DataTypes.STRING(300), allowNull: true },
     ingredientes: { type: DataTypes.JSON, allowNull: false },
     pasos: { type: DataTypes.JSON, allowNull: true },
+    pasosPorciones: { type: DataTypes.INTEGER, allowNull: true },
     calorias: { type: DataTypes.INTEGER, allowNull: false },
     proteinasG: { type: DataTypes.INTEGER, allowNull: false },
     carbohidratosG: { type: DataTypes.INTEGER, allowNull: false },

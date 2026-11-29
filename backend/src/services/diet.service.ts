@@ -93,7 +93,13 @@ export async function getProfile(userId: number) {
 /** Crea o actualiza el perfil y recalcula las calorías objetivo. */
 export async function saveProfile(userId: number, input: NutritionProfileInput) {
   const { calorias } = calcularObjetivo(input);
-  const datos = { ...input, caloriasObjetivo: calorias };
+  const datos = {
+    ...input,
+    noLeGustan: input.noLeGustan ?? [],
+    restricciones: input.restricciones ?? [],
+    porciones: input.porciones ?? 1,
+    caloriasObjetivo: calorias,
+  };
 
   const existente = await NutritionProfile.findOne({ where: { userId } });
   const perfil = existente
@@ -119,6 +125,22 @@ export function formatearCantidad(cantidad: number, unidad: string): string {
   // Cucharadas y tazas se redondean hacia arriba: "10,7 cda" no ayuda en el súper.
   if (unidad === 'taza') return `${num(Math.ceil(cantidad * 2) / 2)} taza${cantidad > 1 ? 's' : ''}`;
   return `${Math.ceil(cantidad)} ${unidad}`;
+}
+
+/** Para cuántas personas cocina (1 si todavía no hay perfil). */
+async function porcionesDe(userId: number): Promise<number> {
+  const perfil = await NutritionProfile.findOne({ where: { userId }, attributes: ['porciones'] });
+  return perfil?.porciones ?? 1;
+}
+
+/**
+ * Las comidas se generan para 1 porción (así las calorías son las de la
+ * persona). Para cocinar para más, se multiplican las cantidades al leer: cambiar
+ * las porciones del perfil no obliga a rearmar el plan.
+ */
+function escalar(ingredientes: IngredientePlan[], porciones: number): IngredientePlan[] {
+  if (porciones === 1) return ingredientes;
+  return ingredientes.map((i) => ({ ...i, cantidad: i.cantidad * porciones }));
 }
 
 function detallarIngredientes(ingredientes: IngredientePlan[], despensa: string[]) {
@@ -156,7 +178,7 @@ export async function getPlan(userId: number, householdId: number) {
   const plan = await ultimoPlan(userId);
   if (!plan) return null;
 
-  const despensa = await pantryNames(householdId);
+  const [despensa, porciones] = await Promise.all([pantryNames(householdId), porcionesDe(userId)]);
   const fechaHoy = hoy();
   // Desde el lunes del plan: negativo si todavía no empezó, 7+ si ya terminó.
   const diaDelPlan = diasEntre(plan.semanaInicio, fechaHoy);
@@ -188,6 +210,8 @@ export async function getPlan(userId: number, householdId: number) {
     id: plan.id,
     semanaInicio: plan.semanaInicio,
     caloriasObjetivo: plan.caloriasObjetivo,
+    /** Para cuántas personas se cocina (las calorías son por persona). */
+    porciones,
     /** false si el plan ya terminó: la app ofrece armar uno nuevo. */
     vigente: diaDelPlan < 7,
     /** Índice del día de hoy dentro del plan; null si no está en curso. */
@@ -269,15 +293,22 @@ async function findOwnedMeal(userId: number, id: number): Promise<MealPlanMeal> 
   return comida;
 }
 
-async function detalleComida(comida: MealPlanMeal, householdId: number) {
+async function detalleComida(comida: MealPlanMeal, householdId: number, porciones: number) {
   const despensa = await pantryNames(householdId);
   // `descontado` es interno (ids para deshacer): no viaja a la app.
   const { ingredientes, descontado, ...resto } = comida.toJSON();
-  return { ...resto, ingredientes: detallarIngredientes(ingredientes, despensa) };
+  // `pasosPorciones` también es interno: la app recibe `porciones` directo.
+  delete (resto as { pasosPorciones?: unknown }).pasosPorciones;
+  return {
+    ...resto,
+    porciones,
+    ingredientes: detallarIngredientes(escalar(ingredientes, porciones), despensa),
+  };
 }
 
 export async function getMeal(userId: number, householdId: number, id: number) {
-  return detalleComida(await findOwnedMeal(userId, id), householdId);
+  const [comida, porciones] = await Promise.all([findOwnedMeal(userId, id), porcionesDe(userId)]);
+  return detalleComida(comida, householdId, porciones);
 }
 
 /**
@@ -285,17 +316,20 @@ export async function getMeal(userId: number, householdId: number, id: number) {
  * Si ya los tenía, no vuelve a gastar un pedido.
  */
 export async function generateMealSteps(userId: number, householdId: number, id: number) {
-  const comida = await findOwnedMeal(userId, id);
+  const [comida, porciones] = await Promise.all([findOwnedMeal(userId, id), porcionesDe(userId)]);
 
-  if (!comida.pasos?.length) {
+  // Se vuelve a pedir si cambiaron las porciones: los pasos nombran cantidades.
+  const escritosPara = comida.pasosPorciones ?? 1;
+  if (!comida.pasos?.length || escritosPara !== porciones) {
     const pasos = await ai.generateMealSteps({
       titulo: comida.titulo,
-      ingredientes: comida.ingredientes,
+      ingredientes: escalar(comida.ingredientes, porciones),
+      porciones,
     });
-    await comida.update({ pasos });
+    await comida.update({ pasos, pasosPorciones: porciones });
   }
 
-  return detalleComida(comida, householdId);
+  return detalleComida(comida, householdId, porciones);
 }
 
 /** Qué pasó con la Alacena al marcar (o desmarcar) una comida. */
@@ -349,16 +383,16 @@ export async function updateMeal(
   id: number,
   input: UpdateMealInput,
 ) {
-  const comida = await findOwnedMeal(userId, id);
+  const [comida, porciones] = await Promise.all([findOwnedMeal(userId, id), porcionesDe(userId)]);
 
   // Marcar dos veces no descuenta dos veces.
   if (input.completada === comida.completada) {
     const sinCambios: MovimientoStock = { accion: 'ninguno', productos: [], revisar: [] };
-    return { ...(await detalleComida(comida, householdId)), stock: sinCambios };
+    return { ...(await detalleComida(comida, householdId, porciones)), stock: sinCambios };
   }
 
   const movimiento = input.completada
-    ? await descontarComida(comida, householdId)
+    ? await descontarComida(comida, householdId, porciones)
     : await devolverComida(comida, householdId);
 
   for (const p of movimiento.registros) {
@@ -371,10 +405,10 @@ export async function updateMeal(
     });
   }
 
-  return { ...(await detalleComida(comida, householdId)), stock: movimiento.stock };
+  return { ...(await detalleComida(comida, householdId, porciones)), stock: movimiento.stock };
 }
 
-async function descontarComida(comida: MealPlanMeal, householdId: number) {
+async function descontarComida(comida: MealPlanMeal, householdId: number, porciones: number) {
   return sequelize.transaction(async (transaction) => {
     const items = await PantryItem.findAll({
       where: { householdId },
@@ -390,7 +424,8 @@ async function descontarComida(comida: MealPlanMeal, householdId: number) {
     const descontado: DescuentoStock[] = [];
     const revisar = new Set<string>();
 
-    for (const ing of comida.ingredientes) {
+    // Se cocinó para todos: se descuenta lo de todas las porciones.
+    for (const ing of escalar(comida.ingredientes, porciones)) {
       if (esBasico(ing.nombre)) continue;
       const match = buscarEnDespensa(ing.nombre, candidatos);
       // No lo tiene (o ya está en 0): no hay nada que descontar.
@@ -507,12 +542,13 @@ export async function getShopping(userId: number, householdId: number) {
   const plan = await ultimoPlan(userId);
   if (!plan) throw AppError.notFound('Todavía no tenés un plan armado');
 
-  const [despensa, pendientes] = await Promise.all([
+  const [despensa, pendientes, porciones] = await Promise.all([
     pantryNames(householdId),
     ShoppingListItem.findAll({
       where: { householdId, comprado: false },
       attributes: ['nombre'],
     }),
+    porcionesDe(userId),
   ]);
   // Los ítems que agrega el plan llevan la cantidad entre paréntesis.
   const nombresPendientes = pendientes.map((p) => p.nombre.replace(/\s*\(.*\)\s*$/, ''));
@@ -523,7 +559,7 @@ export async function getShopping(userId: number, householdId: number) {
   >();
 
   for (const comida of plan.comidas ?? []) {
-    for (const ing of comida.ingredientes) {
+    for (const ing of escalar(comida.ingredientes, porciones)) {
       if (esBasico(ing.nombre) || estaEnDespensa(ing.nombre, despensa)) continue;
 
       const clave = claveIngrediente(ing.nombre);
@@ -556,7 +592,7 @@ export async function getShopping(userId: number, householdId: number) {
     // Lo que más se usa primero: es lo más importante de no olvidarse.
     .sort((a, b) => b.comidas - a.comidas || a.nombre.localeCompare(b.nombre));
 
-  return { faltantes };
+  return { faltantes, porciones };
 }
 
 /**

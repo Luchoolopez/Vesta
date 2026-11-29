@@ -14,6 +14,8 @@ export interface NutritionProfileInput {
   actividad: Actividad;
   objetivo: Objetivo;
   comidasPorDia: 3 | 4;
+  /** Para cuántas personas se cocina (multiplica cantidades, no calorías). */
+  porciones: number;
   noLeGustan: string[];
   restricciones: string[];
 }
@@ -56,6 +58,8 @@ export interface MealPlan {
   /** Lunes de la semana del plan (`YYYY-MM-DD`). */
   semanaInicio: string;
   caloriasObjetivo: number;
+  /** Para cuántas personas se cocina. Las calorías son por persona. */
+  porciones: number;
   /** false si el plan es de una semana que ya pasó. */
   vigente: boolean;
   /** Índice de hoy (0-6) si el plan es de esta semana. */
@@ -75,6 +79,8 @@ export interface MealIngredient {
 
 /** Detalle de una comida: con ingredientes y, si ya se pidió, la receta. */
 export interface MealDetail extends Omit<PlanMeal, 'ingredientesTotal' | 'ingredientesFaltantes'> {
+  /** Las cantidades de `ingredientes` ya vienen para todas estas porciones. */
+  porciones: number;
   ingredientes: MealIngredient[];
   /** null hasta que se pide la receta a la IA. */
   pasos: string[] | null;
@@ -114,7 +120,7 @@ export function generateMealPlan() {
 }
 
 export function getPlanShopping() {
-  return api<{ faltantes: PlanFaltante[] }>('/diet/plan/shopping');
+  return api<{ faltantes: PlanFaltante[]; porciones: number }>('/diet/plan/shopping');
 }
 
 export function addPlanShopping(listId: number, nombres: string[]) {

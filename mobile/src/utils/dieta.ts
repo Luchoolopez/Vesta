@@ -175,3 +175,8 @@ export function mensajeStock(stock: MovimientoStock): { texto: string; revisar: 
   if (stock.accion === 'devuelto') return { texto: `Devolvimos a tu Alacena: ${lista}.`, revisar: null };
   return revisar ? { texto: 'No había nada para descontar automáticamente.', revisar } : null;
 }
+
+/** "1 persona", "3 personas". */
+export function personas(n: number): string {
+  return `${n} ${n === 1 ? 'persona' : 'personas'}`;
+}

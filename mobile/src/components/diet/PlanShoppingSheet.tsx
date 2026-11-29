@@ -4,6 +4,7 @@ import { BottomSheet, Button, Checkbox, Chip, Text } from '@/components/ui';
 import { usePlanShopping, useAddPlanShopping } from '@/hooks/useDiet';
 import { useCreateList, useShoppingLists } from '@/hooks/useShopping';
 import { ApiError } from '@/api/client';
+import { personas } from '@/utils/dieta';
 import { colors, fonts, fontSizes, radii, spacing } from '@/theme';
 
 /** Nombre de la lista que se crea si el hogar todavía no tiene ninguna. */
@@ -77,7 +78,11 @@ export function PlanShoppingSheet({ visible, onClose, onAdded }: PlanShoppingShe
         <>
           <Text variant="caption">
             Comparamos los ingredientes de los 7 días con tu despensa. Estas son las cantidades
-            totales de la semana.
+            totales de la semana
+            {(shopping.data?.porciones ?? 1) > 1
+              ? `, para ${personas(shopping.data!.porciones)}`
+              : ''}
+            .
           </Text>
 
           <View style={styles.items}>

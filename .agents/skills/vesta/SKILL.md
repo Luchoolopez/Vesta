@@ -417,6 +417,11 @@ POST   /api/diet/meals/:id/steps       receta paso a paso con IA (solo la 1ª ve
   se piden al abrir cada comida y se guardan.
 - **Semana**: lunes a viernes arma la semana en curso; sábado y domingo, la que
   viene. Se guarda solo el último plan.
+- **Porciones** (`nutrition_profiles.porciones`, 1-10): para cuántas personas se
+  cocina. La IA genera cada comida para 1 porción (las calorías son las de la
+  persona) y las cantidades se multiplican **al leer** (`escalar`): detalle,
+  compras y descuento de stock. Cambiar las porciones no requiere rearmar el plan;
+  los pasos se vuelven a pedir si `pasos_porciones` no coincide.
 - **Marcar una comida como hecha descuenta de la Alacena** (`diet.service.updateMeal`):
   busca cada ingrediente en la despensa (`buscarEnDespensa`) y descuenta solo si
   la unidad se puede convertir con certeza (g↔kg, ml↔litro, unidad↔docena).

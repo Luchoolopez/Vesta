@@ -19,7 +19,7 @@ import { useHeaderScroll } from '@/hooks/useHeaderScroll';
 import { useHousehold } from '@/hooks/useHousehold';
 import { useMyInvitations } from '@/hooks/useInvitations';
 import { useNutritionProfile } from '@/hooks/useDiet';
-import { OBJETIVO_LABEL, formatearKcal } from '@/utils/dieta';
+import { OBJETIVO_LABEL, formatearKcal, personas } from '@/utils/dieta';
 import { instalar, useModoInstalacion } from '@/utils/pwa';
 import { PasosIOS } from '@/components/InstallBanner';
 import { useAuth } from '@/context/AuthContext';
@@ -280,7 +280,9 @@ export default function Perfil() {
             <Text style={styles.invitacionTitulo}>Plan de alimentación</Text>
             <Text variant="caption">
               {dieta.data
-                ? `${OBJETIVO_LABEL[dieta.data.objetivo]} · ${formatearKcal(dieta.data.caloriasObjetivo)} kcal/día`
+                ? `${OBJETIVO_LABEL[dieta.data.objetivo]} · ${formatearKcal(dieta.data.caloriasObjetivo)} kcal/día${
+                    dieta.data.porciones > 1 ? ` · para ${personas(dieta.data.porciones)}` : ''
+                  }`
                 : 'Armá tu dieta semanal en un minuto'}
             </Text>
           </View>
