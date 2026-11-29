@@ -1,5 +1,12 @@
 import { beforeEach, afterAll, describe, it, expect } from 'vitest';
-import { sequelize, Household, Product, ConsumptionLog } from '../../models/index.js';
+import {
+  sequelize,
+  Household,
+  Product,
+  ConsumptionLog,
+  Location,
+  PantryItem,
+} from '../../models/index.js';
 import * as pantry from '../pantry.service.js';
 
 let householdId: number;
@@ -67,5 +74,36 @@ describe('pantry.service — stock e historial de consumo', () => {
     await expect(
       pantry.add(householdId, { productId, cantidad: 2, cantidadMinima: 0 }),
     ).rejects.toThrow();
+  });
+});
+
+describe('pantry.addMany (alta rápida del registro)', () => {
+  it('crea cada producto en la ubicación de su tipo y no duplica los que ya existían', async () => {
+    const heladera = await Location.create({ householdId, nombre: 'Heladera', icono: 'fridge', orden: 1 });
+    const almacen = await Location.create({ householdId, nombre: 'Almacén', icono: 'pantry', orden: 2 });
+    const otros = await Location.create({ householdId, nombre: 'Otros', icono: 'other', orden: 3 });
+
+    const r = await pantry.addMany(householdId, {
+      items: [
+        { nombre: 'Arroz', cantidad: 1, unidad: 'unidad', ubicacion: 'pantry' },
+        { nombre: 'Yogur', cantidad: 1, unidad: 'unidad', ubicacion: 'fridge' },
+        { nombre: 'Mostaza', cantidad: 1, unidad: 'unidad' },
+        // "Leche" ya está en el catálogo (lo crea el beforeEach): no se duplica.
+        { nombre: 'leche', cantidad: 2, unidad: 'unidad', ubicacion: 'fridge' },
+      ],
+    });
+
+    expect(r.productosCreados).toBe(3);
+    expect(await Product.count({ where: { householdId } })).toBe(4);
+
+    const ubicacion = async (nombre: string) =>
+      (await Product.findOne({ where: { householdId, nombre } }))?.locationId;
+    expect(await ubicacion('Arroz')).toBe(almacen.id);
+    expect(await ubicacion('Yogur')).toBe(heladera.id);
+    expect(await ubicacion('Mostaza')).toBe(otros.id); // sin tipo → "Otros"
+
+    const leche = await Product.findOne({ where: { householdId, nombre: 'Leche' } });
+    const stock = await PantryItem.findOne({ where: { productId: leche!.id } });
+    expect(stock?.cantidad).toBe(2);
   });
 });

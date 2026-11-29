@@ -57,7 +57,7 @@ export default function ReciboConfirmar() {
     try {
       const resultado = await confirmar.mutateAsync(items);
       router.replace({
-        pathname: '/',
+        pathname: '/alacena',
         params: { recibo: `${resultado.repuestos + resultado.agregados}` },
       });
     } catch (err) {

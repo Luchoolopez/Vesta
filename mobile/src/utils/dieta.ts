@@ -1,4 +1,5 @@
 import type { Actividad, Momento, Objetivo, PlanMeal, Sexo } from '@/api/diet.api';
+import type { TipoUbicacion } from '@/api/pantry.api';
 
 export const MOMENTO_LABEL: Record<Momento, string> = {
   desayuno: 'Desayuno',
@@ -124,4 +125,31 @@ export const SUGERENCIAS_RESTRICCIONES = [
   'Alergia al maní',
   'Alergia a frutos secos',
   'Alergia al huevo',
+];
+
+/**
+ * Lo más común de tener en casa, agrupado por dónde se guarda. Lo usa el paso
+ * "¿Qué tenés en casa?" del registro: cada producto cae en esa ubicación.
+ */
+export const DESPENSA_RAPIDA: { ubicacion: TipoUbicacion; titulo: string; productos: string[] }[] = [
+  {
+    ubicacion: 'fridge',
+    titulo: 'Heladera',
+    productos: ['Leche', 'Huevos', 'Queso', 'Yogur', 'Manteca', 'Jamón'],
+  },
+  {
+    ubicacion: 'pantry',
+    titulo: 'Almacén',
+    productos: ['Arroz', 'Fideos', 'Avena', 'Harina', 'Aceite', 'Lentejas', 'Atún', 'Pan', 'Yerba'],
+  },
+  {
+    ubicacion: 'produce',
+    titulo: 'Frutas y verduras',
+    productos: ['Papa', 'Cebolla', 'Tomate', 'Zanahoria', 'Lechuga', 'Banana', 'Manzana'],
+  },
+  {
+    ubicacion: 'freezer',
+    titulo: 'Freezer',
+    productos: ['Pollo', 'Carne picada', 'Verduras congeladas'],
+  },
 ];

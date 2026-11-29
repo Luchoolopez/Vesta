@@ -52,7 +52,7 @@ export default function ComidaDetalle() {
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Volver"
-              onPress={() => (router.canGoBack() ? router.back() : router.replace('/comidas'))}
+              onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))}
               style={({ pressed }) => [styles.circleBack, pressed && styles.pressed]}
             >
               <ArrowLeft size={sizes.iconLg} color={colors.text} />

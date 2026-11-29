@@ -1,353 +1,118 @@
-import { useState } from 'react';
-import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
-import { router } from 'expo-router';
-import { Archive, Trash2 } from 'lucide-react-native';
-import { LocationRow } from '@/components/pantry/LocationRow';
-import { LocationSheet } from '@/components/pantry/LocationSheet';
-import { PantryHeader } from '@/components/pantry/PantryHeader';
-import { useHeaderScroll } from '@/hooks/useHeaderScroll';
-import { PantryItemRow } from '@/components/pantry/PantryItemRow';
-import { BottomSheet, Chip, ConfirmDialog, EmptyState, Fab, LocationIcon, Screen, SearchBar, Text } from '@/components/ui';
-import { useAlerts } from '@/hooks/useAlerts';
-import { useHousehold } from '@/hooks/useHousehold';
-import {
-  useCreateLocation,
-  useDeleteLocation,
-  useLocations,
-  useUpdateLocation,
-} from '@/hooks/useLocations';
-import { usePantry } from '@/hooks/usePantry';
-import { ApiError } from '@/api/client';
-import type { IconoUbicacion, Location } from '@/api/location.api';
-import { colors, fonts, fontSizes, radii, sizes, spacing } from '@/theme';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { router, useLocalSearchParams } from 'expo-router';
+import { SlidersHorizontal, Sparkles } from 'lucide-react-native';
+import { PantryRecipes } from '@/components/recipes/PantryRecipes';
+import { WeeklyPlan } from '@/components/diet/WeeklyPlan';
+import { Screen, SegmentedControl, Text } from '@/components/ui';
+import { useNutritionProfile } from '@/hooks/useDiet';
+import { colors, fonts, fontSizes, sizes, spacing } from '@/theme';
 
-/** Alto del PantryHeader: saludo (2 líneas) + su padding vertical. */
-const ALTO_HEADER_DESPENSA = 76;
+type Vista = 'semana' | 'despensa';
+
+const VISTAS = [
+  { value: 'semana' as const, label: 'Mi semana' },
+  { value: 'despensa' as const, label: 'Con lo que tengo' },
+];
 
 /**
- * Despensa (pantry-home).
+ * Pestaña Comidas: junta las dos formas de decidir qué comer.
  *
- * Dos estados:
- * - Sin filtros → lista de ubicaciones con su contador (lo que muestra el diseño).
- * - Con búsqueda o ubicación elegida → productos de ese recorte.
+ * - **Mi semana**: el plan de dieta (verde, como el resto de la app).
+ * - **Con lo que tengo**: las recetas IA desde la despensa (terracota, la
+ *   identidad que ya tenía la sección de IA).
+ *
+ * Se agruparon en una sola pestaña para no sumar un sexto botón a la barra y
+ * descentrar la cámara. La vista elegida va en la URL (`?vista=`) para poder
+ * entrar directo a una desde otro lado.
  */
-export default function PantryHome() {
-  const { scrolled, scrollProps } = useHeaderScroll();
-  const [search, setSearch] = useState('');
-  const [locationId, setLocationId] = useState<number | null>(null);
+export default function Comidas() {
+  const params = useLocalSearchParams<{ vista?: Vista }>();
+  const vista: Vista = params.vista === 'despensa' ? 'despensa' : 'semana';
+  const profile = useNutritionProfile();
 
-  const household = useHousehold();
-  const locations = useLocations();
-  const alerts = useAlerts();
-
-  const filtering = search.trim().length > 0 || locationId !== null;
-  const pantry = usePantry(
-    { search: search.trim() || undefined, locationId: locationId ?? undefined, limit: 50 },
-    filtering,
-  );
-
-  // Alta / edición / borrado de ubicaciones
-  const createLocation = useCreateLocation();
-  const updateLocation = useUpdateLocation();
-  const deleteLocation = useDeleteLocation();
-  const [sheetOpen, setSheetOpen] = useState(false);
-  const [editando, setEditando] = useState<Location | null>(null);
-  const [opciones, setOpciones] = useState<Location | null>(null);
-  const [aBorrar, setABorrar] = useState<Location | null>(null);
-  const [errorUbicacion, setErrorUbicacion] = useState<string | null>(null);
-
-  const refreshing =
-    (locations.isRefetching && !locations.isLoading) || (pantry.isRefetching && !pantry.isLoading);
-
-  const onRefresh = () => {
-    void locations.refetch();
-    if (filtering) void pantry.refetch();
-  };
-
-  const abrirNueva = () => {
-    setEditando(null);
-    setErrorUbicacion(null);
-    setSheetOpen(true);
-  };
-
-  const guardarUbicacion = async (values: { nombre: string; icono: IconoUbicacion }) => {
-    setErrorUbicacion(null);
-    try {
-      if (editando) {
-        await updateLocation.mutateAsync({ id: editando.id, ...values });
-      } else {
-        await createLocation.mutateAsync(values);
-      }
-      setSheetOpen(false);
-      setEditando(null);
-    } catch (err) {
-      setErrorUbicacion(err instanceof ApiError ? err.message : 'No pudimos guardar la ubicación');
-    }
-  };
-
-  const borrarUbicacion = async () => {
-    if (!aBorrar) return;
-    await deleteLocation.mutateAsync(aBorrar.id);
-    if (locationId === aBorrar.id) setLocationId(null);
-    setABorrar(null);
-  };
+  const enSemana = vista === 'semana';
 
   return (
     <Screen edges={['top']}>
-      <PantryHeader
-        householdName={household.data?.nombre}
-        alertCount={alerts.data?.alertas.length ?? 0}
-        onAlerts={() => router.push('/alertas')}
-        scrolled={scrolled}
-      />
-
-      <ScrollView
-        {...scrollProps}
-        contentContainerStyle={styles.content}
-        keyboardShouldPersistTaps="handled"
-        showsVerticalScrollIndicator={false}
-        refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.brand} />
-        }
-      >
-        <View style={styles.sectionHeader}>
-          <View style={styles.sectionTitleBlock}>
-            <Text style={styles.sectionTitle}>Mis Ubicaciones</Text>
-            <Text style={styles.sectionSubtitle}>
-              Organizá tus productos por donde los guardás
-            </Text>
-          </View>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Nueva ubicación"
-            onPress={abrirNueva}
-            style={({ pressed }) => [styles.addLocation, pressed && styles.pressed]}
-          >
-            <Text style={styles.addLocationText}>+</Text>
-          </Pressable>
+      <View style={styles.header}>
+        <View style={styles.titleBlock}>
+          <Text style={[styles.eyebrow, !enSemana && styles.eyebrowIa]}>
+            {enSemana ? 'Plan de alimentación' : 'Vesta AI Suggest'}
+          </Text>
+          <Text variant="title">{enSemana ? 'Tu semana de comidas' : 'Recetas con lo que tenés'}</Text>
         </View>
 
-        <SearchBar value={search} onChangeText={setSearch} />
-
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.chips}
-        >
-          {locations.data?.map((loc) => {
-            const selected = locationId === loc.id;
-            return (
-              <Chip
-                key={loc.id}
-                label={loc.nombre}
-                selected={selected}
-                onPress={() => setLocationId(selected ? null : loc.id)}
-                icon={
-                  <LocationIcon
-                    name={loc.icono}
-                    size={sizes.iconSm}
-                    color={selected ? colors.textOnBrand : colors.text}
-                  />
-                }
-              />
-            );
-          })}
-        </ScrollView>
-
-        {locations.isLoading ? (
-          <ActivityIndicator color={colors.brand} style={styles.loader} />
-        ) : filtering ? (
-          <PantryList
-            items={pantry.data?.data ?? []}
-            loading={pantry.isLoading}
-            onEdit={(id) =>
-              router.push({ pathname: '/editar-producto', params: { pantryId: String(id) } })
-            }
-          />
-        ) : (locations.data ?? []).length === 0 ? (
-          <EmptyState
-            icon={<Archive size={50} color={colors.brand} />}
-            title="Tu despensa está vacía"
-            message="Empezá agregando productos con el botón +"
-          />
+        {enSemana ? (
+          profile.data ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Editar mis preferencias de dieta"
+              onPress={() => router.push('/configurar-dieta')}
+              hitSlop={6}
+              style={({ pressed }) => [styles.badge, styles.badgeBrand, pressed && styles.pressed]}
+            >
+              <SlidersHorizontal size={sizes.iconMd} color={colors.brand} />
+            </Pressable>
+          ) : null
         ) : (
-          <View style={styles.list}>
-            {locations.data?.map((loc) => (
-              <LocationRow
-                key={loc.id}
-                location={loc}
-                onPress={() => setLocationId(loc.id)}
-                onOptions={() => setOpciones(loc)}
-              />
-            ))}
+          <View style={[styles.badge, styles.badgeIa]}>
+            <Sparkles size={sizes.iconMd} color={colors.accent} />
           </View>
         )}
-      </ScrollView>
-
-      <View style={styles.fab}>
-        <Fab
-          accessibilityLabel="Agregar producto"
-          onPress={() =>
-            router.push({
-              pathname: '/nuevo-producto',
-              params: locationId ? { locationId: String(locationId) } : undefined,
-            })
-          }
-        />
       </View>
 
-      <LocationSheet
-        visible={sheetOpen}
-        location={editando}
-        onClose={() => {
-          setSheetOpen(false);
-          setEditando(null);
-        }}
-        onSubmit={guardarUbicacion}
-        saving={createLocation.isPending || updateLocation.isPending}
-        error={errorUbicacion}
+      <SegmentedControl
+        options={VISTAS}
+        value={vista}
+        onChange={(v) => router.setParams({ vista: v })}
+        style={styles.segmented}
       />
 
-      {/* Menú de la ubicación tocando "⋯" */}
-      <BottomSheet
-        visible={opciones !== null}
-        onClose={() => setOpciones(null)}
-        title={opciones?.nombre}
-      >
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => {
-            setEditando(opciones);
-            setOpciones(null);
-            setErrorUbicacion(null);
-            setSheetOpen(true);
-          }}
-          style={({ pressed }) => [styles.menuItem, pressed && styles.pressed]}
-        >
-          <Text variant="body">Editar ubicación</Text>
-        </Pressable>
-
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => {
-            setABorrar(opciones);
-            setOpciones(null);
-          }}
-          style={({ pressed }) => [styles.menuItem, pressed && styles.pressed]}
-        >
-          <Text variant="body" color={colors.danger}>
-            Eliminar ubicación
-          </Text>
-        </Pressable>
-      </BottomSheet>
-
-      <ConfirmDialog
-        visible={aBorrar !== null}
-        destructive
-        icon={<Trash2 size={sizes.iconLg} color={colors.danger} />}
-        title={`¿Eliminar ${aBorrar?.nombre}?`}
-        message="Los productos que tenga quedan sin ubicación, no se borran."
-        loading={deleteLocation.isPending}
-        onConfirm={borrarUbicacion}
-        onCancel={() => setABorrar(null)}
-      />
+      {enSemana ? <WeeklyPlan /> : <PantryRecipes />}
     </Screen>
   );
 }
 
-function PantryList({
-  items,
-  loading,
-  onEdit,
-}: {
-  items: import('@/api/pantry.api').PantryItem[];
-  loading: boolean;
-  onEdit: (id: number) => void;
-}) {
-  if (loading) return <ActivityIndicator color={colors.brand} style={styles.loader} />;
-
-  if (items.length === 0) {
-    return (
-      <Text variant="caption" style={styles.empty}>
-        No encontramos productos con ese criterio.
-      </Text>
-    );
-  }
-
-  return (
-    <View style={styles.list}>
-      {items.map((item) => (
-        <PantryItemRow key={item.id} item={item} onEdit={() => onEdit(item.id)} />
-      ))}
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
-  content: {
-    paddingHorizontal: spacing.screen,
-    // El header flota por encima del scroll: hay que dejarle el lugar.
-    paddingTop: ALTO_HEADER_DESPENSA + spacing.xl,
-    // Aire para que el FAB no tape la última fila.
-    paddingBottom: 96,
-    gap: spacing.xl,
-  },
-  sectionHeader: {
+  header: {
     flexDirection: 'row',
-    alignItems: 'flex-start',
+    alignItems: 'center',
     justifyContent: 'space-between',
+    paddingHorizontal: spacing.screen,
+    paddingTop: spacing.xl,
+    paddingBottom: spacing['3xl'],
     gap: spacing.xl,
   },
-  sectionTitleBlock: {
+  titleBlock: {
     flex: 1,
     gap: spacing.xxs,
   },
-  sectionTitle: {
-    fontFamily: fonts.bodyBold,
-    fontSize: fontSizes.base,
-    color: colors.text,
+  eyebrow: {
+    fontFamily: fonts.bodySemibold,
+    fontSize: fontSizes.sm,
+    color: colors.brand,
   },
-  sectionSubtitle: {
-    fontFamily: fonts.bodyRegular,
-    fontSize: fontSizes.badge,
-    color: colors.textSoft,
+  eyebrowIa: {
+    color: colors.accent,
   },
-  addLocation: {
-    width: sizes.iconBox,
-    height: sizes.iconBox,
-    borderRadius: radii.button,
-    backgroundColor: colors.brand,
+  badge: {
+    width: sizes.avatar,
+    height: sizes.avatar,
+    borderRadius: sizes.avatar / 2,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  addLocationText: {
-    fontFamily: fonts.bodyBold,
-    fontSize: fontSizes.lg,
-    color: colors.textOnBrand,
+  badgeBrand: {
+    backgroundColor: colors.brandSoft,
+  },
+  badgeIa: {
+    backgroundColor: colors.accentSoft,
   },
   pressed: {
-    opacity: 0.75,
+    opacity: 0.7,
   },
-  chips: {
-    gap: spacing.md,
-    paddingRight: spacing.screen,
-  },
-  list: {
-    gap: spacing.xl,
-  },
-  loader: {
-    marginTop: spacing['5xl'],
-  },
-  empty: {
-    textAlign: 'center',
-    marginTop: spacing['5xl'],
-  },
-  fab: {
-    position: 'absolute',
-    right: spacing.screen,
-    bottom: spacing.screen,
-  },
-  menuItem: {
-    paddingVertical: spacing.xl,
+  segmented: {
+    marginHorizontal: spacing.screen,
+    marginBottom: spacing['3xl'],
   },
 });

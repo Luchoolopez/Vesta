@@ -56,9 +56,24 @@ export const config = {
      * tardaba 40-80s por intento, mientras `gemini-3.5-flash` resolvía el mismo
      * recibo en 2,1s. Los alias apuntan a lo más popular y por eso se saturan.
      */
-    model: process.env.GEMINI_MODEL ?? 'gemini-3.5-flash',
-    /** Respaldo cuando el principal está saturado (503). */
-    fallbackModel: process.env.GEMINI_FALLBACK_MODEL ?? 'gemini-3.1-flash-lite',
+    // 3.5-flash quedó deprecado (Google lo redirige a 3.6): se usa 3.6 directo.
+    model: process.env.GEMINI_MODEL ?? 'gemini-3.6-flash',
+    /** Respaldo cuando el principal está saturado (503) o sin cuota (429). */
+    fallbackModel: process.env.GEMINI_FALLBACK_MODEL ?? 'gemini-3.5-flash-lite',
+    /**
+     * Modelo rápido para texto: plan de dieta, pasos de cada comida y recetas.
+     * Medido el 29/11/2026 con el mismo pedido de 4 días: flash-lite + esquema
+     * JSON respondía en 9-12 s con las calorías a ±10 kcal del objetivo, contra
+     * 31-67 s del flash. Leer recibos (fotos) sigue usando `model`.
+     */
+    fastModel: process.env.GEMINI_FAST_MODEL ?? 'gemini-3.5-flash-lite',
+    /**
+     * Cuánto "razona" el modelo antes de responder. Gemini 3 ya NO acepta
+     * `thinkingBudget: 0` (flash lo ignoraba y pensaba ~5.000 tokens; flash-lite
+     * respondía 400). MINIMAL es lo más rápido; algunos modelos (ej. 3.8) no lo
+     * aceptan y ahí `ai.service` reintenta sin fijar nivel.
+     */
+    thinkingLevel: process.env.GEMINI_THINKING_LEVEL ?? 'MINIMAL',
     suggestRateLimit: Number(process.env.AI_SUGGEST_RATE_LIMIT ?? 5),
     suggestRateWindowMin: Number(process.env.AI_SUGGEST_RATE_WINDOW_MIN ?? 60),
   },

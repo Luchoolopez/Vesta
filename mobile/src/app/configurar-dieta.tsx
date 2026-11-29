@@ -4,7 +4,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { Check, ChevronLeft, Info, Plus, Salad, X } from 'lucide-react-native';
 import { FormScreen } from '@/components/FormScreen';
 import { GeneratingCard } from '@/components/diet/GeneratingCard';
-import { Button, Chip, Input, Text } from '@/components/ui';
+import { Button, Chip, Input, LocationIcon, Text } from '@/components/ui';
 import {
   useGenerateMealPlan,
   useMealPlan,
@@ -13,6 +13,8 @@ import {
 } from '@/hooks/useDiet';
 import { ApiError } from '@/api/client';
 import { useAuth } from '@/context/AuthContext';
+import { useAddPantryBulk } from '@/hooks/usePantry';
+import type { TipoUbicacion } from '@/api/pantry.api';
 import type { Actividad, NutritionProfile, Objetivo, Sexo } from '@/api/diet.api';
 import {
   OBJETIVO_LABEL,
@@ -21,13 +23,30 @@ import {
   OPCIONES_SEXO,
   SUGERENCIAS_NO_ME_GUSTA,
   SUGERENCIAS_RESTRICCIONES,
+  DESPENSA_RAPIDA,
   formatearKcal,
 } from '@/utils/dieta';
 import { colors, fonts, fontSizes, radii, sizes, spacing } from '@/theme';
 
 /** Preguntas del cuestionario, en orden. El resumen va aparte, al final. */
-const PASOS = ['sobreVos', 'cuerpo', 'actividad', 'objetivo', 'noLeGustan', 'restricciones', 'comidas'] as const;
-type Paso = (typeof PASOS)[number] | 'intro' | 'resumen';
+const PASOS_BASE = ['sobreVos', 'cuerpo', 'actividad', 'objetivo', 'noLeGustan', 'restricciones', 'comidas'] as const;
+/**
+ * Recién registrado se suma "¿Qué tenés en casa?" (opcional): la despensa está
+ * vacía y con algo cargado el primer plan ya puede aprovecharlo. Al editar
+ * el perfil no aparece: para eso está Alacena.
+ */
+const PASOS_REGISTRO = [
+  'sobreVos',
+  'cuerpo',
+  'actividad',
+  'objetivo',
+  'noLeGustan',
+  'despensa',
+  'restricciones',
+  'comidas',
+] as const;
+type PasoPregunta = (typeof PASOS_REGISTRO)[number];
+type Paso = PasoPregunta | 'intro' | 'resumen';
 
 interface Borrador {
   sexo: Sexo | null;
@@ -112,12 +131,19 @@ export default function ConfigurarDieta() {
   const plan = useMealPlan();
   const save = useSaveNutritionProfile();
   const generate = useGenerateMealPlan();
+  const bulk = useAddPantryBulk();
+  const pasos: readonly PasoPregunta[] = desdeRegistro ? PASOS_REGISTRO : PASOS_BASE;
 
   const [paso, setPaso] = useState<Paso>(desdeRegistro ? 'intro' : 'sobreVos');
   const [b, setB] = useState<Borrador>(VACIO);
   const [cargado, setCargado] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [guardado, setGuardado] = useState<NutritionProfile | null>(null);
+  /** Productos marcados en "¿Qué tenés en casa?", con la ubicación donde van. */
+  const [enCasa, setEnCasa] = useState<Map<string, TipoUbicacion>>(new Map());
+  /** Los que ya se mandaron, para que volver atrás y adelante no los sume dos veces. */
+  const [enCasaGuardados, setEnCasaGuardados] = useState<Set<string>>(new Set());
+  const enCasaNuevos = [...enCasa.keys()].filter((n) => !enCasaGuardados.has(n));
 
   // Si ya tenía perfil, se edita sobre lo guardado.
   useEffect(() => {
@@ -136,12 +162,12 @@ export default function ConfigurarDieta() {
     else router.replace('/');
   };
 
-  const indice = PASOS.indexOf(paso as (typeof PASOS)[number]);
+  const indice = pasos.indexOf(paso as PasoPregunta);
 
   const atras = () => {
     setError(null);
-    if (paso === 'resumen') return setPaso(PASOS[PASOS.length - 1]);
-    if (indice > 0) return setPaso(PASOS[indice - 1]);
+    if (paso === 'resumen') return setPaso(pasos[pasos.length - 1]);
+    if (indice > 0) return setPaso(pasos[indice - 1]);
     if (indice === 0 && desdeRegistro) return setPaso('intro');
     salir();
   };
@@ -151,8 +177,24 @@ export default function ConfigurarDieta() {
     if (problema) return setError(problema);
     setError(null);
 
-    if (paso === 'intro') return setPaso(PASOS[0]);
-    if (indice < PASOS.length - 1) return setPaso(PASOS[indice + 1]);
+    if (paso === 'intro') return setPaso(pasos[0]);
+
+    if (paso === 'despensa' && enCasaNuevos.length > 0) {
+      try {
+        await bulk.mutateAsync(
+          enCasaNuevos.map((nombre) => ({ nombre, cantidad: 1, ubicacion: enCasa.get(nombre) })),
+        );
+        setEnCasaGuardados((prev) => new Set([...prev, ...enCasaNuevos]));
+      } catch (err) {
+        return setError(
+          err instanceof ApiError
+            ? err.message
+            : 'No pudimos guardar tus productos. Probá de nuevo o salteá este paso.',
+        );
+      }
+    }
+
+    if (indice < pasos.length - 1) return setPaso(pasos[indice + 1]);
 
     // Última pregunta: se guarda y se muestra el resumen.
     try {
@@ -178,7 +220,7 @@ export default function ConfigurarDieta() {
     setError(null);
     try {
       await generate.mutateAsync();
-      router.replace({ pathname: '/comidas', params: { vista: 'semana' } });
+      router.replace({ pathname: '/', params: { vista: 'semana' } });
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'No pudimos conectar con el servidor');
     }
@@ -220,15 +262,15 @@ export default function ConfigurarDieta() {
               accessibilityRole="progressbar"
               accessibilityValue={{
                 min: 0,
-                max: PASOS.length,
-                now: paso === 'resumen' ? PASOS.length : indice + 1,
+                max: pasos.length,
+                now: paso === 'resumen' ? pasos.length : indice + 1,
               }}
             >
               <View
                 style={[
                   styles.progresoLleno,
                   {
-                    width: `${((paso === 'resumen' ? PASOS.length : indice + 1) / PASOS.length) * 100}%`,
+                    width: `${((paso === 'resumen' ? pasos.length : indice + 1) / pasos.length) * 100}%`,
                   },
                 ]}
               />
@@ -338,6 +380,22 @@ export default function ConfigurarDieta() {
           </Pregunta>
         ) : null}
 
+        {paso === 'despensa' ? (
+          <Pregunta
+            titulo="¿Qué tenés en casa?"
+            bajada="Marcá lo que ya tenés: lo usamos para armar tu plan con eso y avisarte solo lo que falta comprar."
+          >
+            <View style={styles.opcional}>
+              <Info size={sizes.iconMd} color={colors.brand} />
+              <Text style={styles.opcionalTexto}>
+                Es opcional. Si preferís, salteá este paso: podés cargar tu despensa cuando quieras
+                desde Alacena, a mano o escaneando el ticket del súper.
+              </Text>
+            </View>
+            <DespensaRapida elegidos={enCasa} guardados={enCasaGuardados} onChange={setEnCasa} />
+          </Pregunta>
+        ) : null}
+
         {paso === 'restricciones' ? (
           <Pregunta
             titulo="¿Alguna restricción o alergia?"
@@ -390,14 +448,15 @@ export default function ConfigurarDieta() {
             <Button
               title={plan.data ? 'Seguir con mi plan actual' : 'Más tarde'}
               variant="ghost"
-              onPress={() => router.replace({ pathname: '/comidas', params: { vista: 'semana' } })}
+              onPress={() => router.replace({ pathname: '/', params: { vista: 'semana' } })}
             />
           </>
         ) : (
           <>
             <Button
-              title={paso === 'intro' ? 'Empezar' : paso === 'comidas' ? 'Calcular mi objetivo' : 'Siguiente'}
-              loading={save.isPending}
+              title={tituloSiguiente(paso, enCasa.size, enCasaNuevos.length)}
+              variant={paso === 'despensa' && enCasa.size === 0 ? 'secondary' : 'primary'}
+              loading={save.isPending || bulk.isPending}
               onPress={() => void siguiente()}
             />
             {paso === 'intro' ? (
@@ -408,6 +467,17 @@ export default function ConfigurarDieta() {
       </View>
     </FormScreen>
   );
+}
+
+/** Texto del botón principal según el paso. */
+function tituloSiguiente(paso: Paso, marcados: number, nuevos: number): string {
+  if (paso === 'intro') return 'Empezar';
+  if (paso === 'comidas') return 'Calcular mi objetivo';
+  if (paso === 'despensa') {
+    if (nuevos > 0) return `Agregar ${nuevos} y seguir`;
+    return marcados > 0 ? 'Siguiente' : 'Saltear por ahora';
+  }
+  return 'Siguiente';
 }
 
 function Intro() {
@@ -421,7 +491,7 @@ function Intro() {
         Vesta no es solo tu despensa: con unas pocas preguntas te armamos un plan semanal con
         recetas, a tu medida, y te avisamos qué te falta comprar.
       </Text>
-      <Text style={styles.introNota}>7 preguntas · menos de un minuto</Text>
+      <Text style={styles.introNota}>7 preguntas y tu despensa (opcional) · un par de minutos</Text>
     </View>
   );
 }
@@ -542,6 +612,105 @@ function Preferencias({
           style={({ pressed }) => [
             styles.agregar,
             !otra.trim() && styles.disabled,
+            pressed && styles.pressed,
+          ]}
+        >
+          <Plus size={sizes.iconLg} color={colors.textOnBrand} />
+        </Pressable>
+      </View>
+    </View>
+  );
+}
+
+/**
+ * Alta rápida de la despensa: productos comunes agrupados por dónde se guardan,
+ * más un campo para lo que no esté. Todo entra con cantidad 1; se ajusta
+ * después en Alacena.
+ */
+function DespensaRapida({
+  elegidos,
+  guardados,
+  onChange,
+}: {
+  elegidos: Map<string, TipoUbicacion>;
+  guardados: Set<string>;
+  onChange: (v: Map<string, TipoUbicacion>) => void;
+}) {
+  const [otro, setOtro] = useState('');
+  const sugeridos = new Set(DESPENSA_RAPIDA.flatMap((g) => g.productos));
+  const propios = [...elegidos.keys()].filter((n) => !sugeridos.has(n));
+
+  const toggle = (nombre: string, ubicacion: TipoUbicacion) => {
+    // Lo que ya se guardó no se destilda desde acá: ya está en Alacena.
+    if (guardados.has(nombre)) return;
+    const next = new Map(elegidos);
+    if (next.has(nombre)) next.delete(nombre);
+    else next.set(nombre, ubicacion);
+    onChange(next);
+  };
+
+  const agregar = () => {
+    const limpio = otro.trim();
+    if (!limpio) return;
+    const existe = [...elegidos.keys()].some((n) => n.toLowerCase() === limpio.toLowerCase());
+    if (!existe) onChange(new Map(elegidos).set(limpio, 'other'));
+    setOtro('');
+  };
+
+  const chip = (nombre: string, ubicacion: TipoUbicacion) => {
+    const sel = elegidos.has(nombre);
+    return (
+      <Chip
+        key={nombre}
+        label={nombre}
+        selected={sel}
+        onPress={() => toggle(nombre, ubicacion)}
+        icon={sel ? <Check size={sizes.iconSm} color={colors.textOnBrand} /> : null}
+      />
+    );
+  };
+
+  return (
+    <View style={styles.preferencias}>
+      {DESPENSA_RAPIDA.map((grupo) => (
+        <View key={grupo.ubicacion} style={styles.grupo}>
+          <View style={styles.grupoTitulo}>
+            <LocationIcon name={grupo.ubicacion} size={sizes.iconSm} color={colors.textSoft} />
+            <Text style={styles.grupoTexto}>{grupo.titulo}</Text>
+          </View>
+          <View style={styles.chips}>{grupo.productos.map((n) => chip(n, grupo.ubicacion))}</View>
+        </View>
+      ))}
+
+      {propios.length > 0 ? (
+        <View style={styles.grupo}>
+          <View style={styles.grupoTitulo}>
+            <LocationIcon name="other" size={sizes.iconSm} color={colors.textSoft} />
+            <Text style={styles.grupoTexto}>Otros</Text>
+          </View>
+          <View style={styles.chips}>{propios.map((n) => chip(n, 'other'))}</View>
+        </View>
+      ) : null}
+
+      <View style={styles.otraFila}>
+        <View style={styles.flex}>
+          <Input
+            placeholder="Otro producto (ej. Galletitas)"
+            value={otro}
+            maxLength={60}
+            onChangeText={setOtro}
+            onSubmitEditing={agregar}
+            returnKeyType="done"
+          />
+        </View>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Agregar producto"
+          disabled={!otro.trim()}
+          onPress={agregar}
+          style={({ pressed }) => [
+            styles.agregar,
+            !otro.trim() && styles.disabled,
             pressed && styles.pressed,
           ]}
         >
@@ -748,6 +917,33 @@ const styles = StyleSheet.create({
   },
   preferencias: {
     gap: spacing['3xl'],
+  },
+  opcional: {
+    flexDirection: 'row',
+    gap: spacing.md,
+    padding: spacing['3xl'],
+    backgroundColor: colors.brandSoft,
+    borderRadius: radii.xl,
+  },
+  opcionalTexto: {
+    flex: 1,
+    fontFamily: fonts.bodyRegular,
+    fontSize: fontSizes.chip,
+    lineHeight: fontSizes.chip * 1.4,
+    color: colors.text,
+  },
+  grupo: {
+    gap: spacing.md,
+  },
+  grupoTitulo: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
+  grupoTexto: {
+    fontFamily: fonts.bodySemibold,
+    fontSize: fontSizes.chip,
+    color: colors.textSoft,
   },
   chips: {
     flexDirection: 'row',

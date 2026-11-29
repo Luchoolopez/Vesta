@@ -1,4 +1,6 @@
 import { z } from 'zod';
+import { UNIDADES } from '../models/Product.model.js';
+import { ICONOS_UBICACION } from '../models/Location.model.js';
 
 const fechaVencimiento = z
   .string()
@@ -12,6 +14,25 @@ export const addPantrySchema = z.object({
   cantidad: z.number().min(0).default(0),
   cantidadMinima: z.number().min(0).default(0),
   fechaVencimiento,
+});
+
+/**
+ * Alta de varios productos de una vez (ej. el paso "¿Qué tenés en casa?" del
+ * registro). La ubicación va por tipo (`fridge`, `pantry`…) y no por id: quien
+ * llama no tiene por qué conocer los ids de las ubicaciones del hogar.
+ */
+export const bulkPantrySchema = z.object({
+  items: z
+    .array(
+      z.object({
+        nombre: z.string().trim().min(1).max(120),
+        cantidad: z.number().positive().max(999).default(1),
+        unidad: z.enum(UNIDADES).default('unidad'),
+        ubicacion: z.enum(ICONOS_UBICACION).optional(),
+      }),
+    )
+    .min(1)
+    .max(60),
 });
 
 /** Editar campos del stock. */
@@ -39,3 +60,4 @@ export type AddPantryInput = z.infer<typeof addPantrySchema>;
 export type UpdatePantryInput = z.infer<typeof updatePantrySchema>;
 export type AdjustPantryInput = z.infer<typeof adjustPantrySchema>;
 export type ListPantryQuery = z.infer<typeof listPantryQuerySchema>;
+export type BulkPantryInput = z.infer<typeof bulkPantrySchema>;

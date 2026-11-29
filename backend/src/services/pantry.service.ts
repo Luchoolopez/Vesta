@@ -2,7 +2,9 @@ import { Op, literal, type WhereOptions, type Transaction } from 'sequelize';
 import { sequelize, PantryItem, Product, Location, ConsumptionLog } from '../models/index.js';
 import { AppError } from '../utils/app.error.js';
 import { parsePagination, buildPage } from '../utils/pagination.js';
+import * as receipts from './receipt.service.js';
 import type {
+  BulkPantryInput,
   AddPantryInput,
   UpdatePantryInput,
   ListPantryQuery,
@@ -151,4 +153,36 @@ export async function adjust(householdId: number, id: number, delta: number) {
 export async function remove(householdId: number, id: number): Promise<void> {
   const item = await findOwned(householdId, id);
   await item.destroy();
+}
+
+/**
+ * Alta de varios productos de una vez, cada uno en la ubicación de su tipo.
+ *
+ * Reutiliza la confirmación de recibos, que ya resuelve en una transacción
+ * "crear el producto si no existe y sumar stock". Lo que se agrega acá es
+ * pasar de tipo de ubicación (`fridge`) al id de esa ubicación en el hogar, y
+ * reconocer productos que ya estaban en el catálogo para no duplicarlos.
+ */
+export async function addMany(householdId: number, input: BulkPantryInput) {
+  const [ubicaciones, productos] = await Promise.all([
+    Location.findAll({ where: { householdId }, attributes: ['id', 'icono'] }),
+    Product.findAll({ where: { householdId }, attributes: ['id', 'nombre'] }),
+  ]);
+  const porIcono = new Map(ubicaciones.map((u) => [u.icono, u.id]));
+  const porNombre = new Map(productos.map((p) => [p.nombre.trim().toLowerCase(), p]));
+
+  return receipts.confirm(householdId, {
+    items: input.items.map((item) => {
+      const existente = porNombre.get(item.nombre.trim().toLowerCase());
+      return {
+        // Con el nombre del catálogo: la confirmación renombra el producto si
+        // el nombre que llega es distinto, y "leche" pisaba a "Leche".
+        nombre: existente?.nombre ?? item.nombre,
+        cantidad: item.cantidad,
+        unidad: item.unidad,
+        productId: existente?.id ?? null,
+        locationId: item.ubicacion ? (porIcono.get(item.ubicacion) ?? null) : null,
+      };
+    }),
+  });
 }

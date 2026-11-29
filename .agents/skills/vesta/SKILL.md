@@ -355,6 +355,7 @@ GET    /api/products/barcode/:code     lookup Open Food Facts (proxy + cache)
 GET    /api/pantry?search=&categoryId=&belowMin=&page=&limit=   stock (paginado + filtros)
 POST   /api/pantry                     agregar producto al stock
 PATCH  /api/pantry/:id                 ajustar cantidad (descuento/reposición)
+POST   /api/pantry/bulk                alta rápida de varios productos (ubicación por tipo)
 
 GET    /api/shopping/lists                  listas del hogar, con sus ítems
 POST   /api/shopping/lists                  crear lista
@@ -383,6 +384,21 @@ GET    /api/diet/meals/:id             detalle de una comida
 PATCH  /api/diet/meals/:id             seguimiento: { completada }
 POST   /api/diet/meals/:id/steps       receta paso a paso con IA (solo la 1ª vez; 40/h)
 ```
+
+### Modelos de IA (medido el 29/11/2026)
+
+- `GEMINI_FAST_MODEL` (default `gemini-3.5-flash-lite`): plan de dieta, pasos de
+  comidas y recetas. `GEMINI_MODEL` (default `gemini-3.6-flash`; 3.5-flash quedó
+  deprecado): lectura de recibos. `GEMINI_FALLBACK_MODEL` ante 503/429.
+- **Gemini 3 no acepta `thinkingBudget: 0`**: flash lo ignoraba (pensaba ~5.000
+  tokens, 67 s) y flash-lite respondía 400. Se usa `thinkingLevel`
+  (`GEMINI_THINKING_LEVEL`, default MINIMAL); si un modelo lo rechaza, se reintenta
+  sin fijarlo.
+- Todas las llamadas mandan `responseJsonSchema` (`validations/ai.schemas.ts`):
+  la respuesta llega con la forma pedida; Zod sigue validando rangos.
+- El plan valida que cada día quede a ±12% de las calorías objetivo o reintenta.
+- Plan gratuito de Gemini: ~20 pedidos por día **por modelo**. Un plan son 2
+  pedidos y cada comida abierta por primera vez, 1.
 
 ### Dieta / plan semanal
 

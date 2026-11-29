@@ -5,18 +5,18 @@ import { CameraTabButton } from '@/components/CameraTabButton';
 import { colors, fonts, fontSizes, sizes } from '@/theme';
 
 /**
- * Bottom nav: Alacena · Lista · [cámara] · Comidas · Perfil.
+ * Bottom nav: Comidas · Alacena · [cámara] · Lista · Perfil.
  *
- * "Comidas" reemplazó a "Recetas": adentro tiene el plan semanal de dieta y las
- * recetas IA con lo que hay en la despensa. Una sexta pestaña dejaba la cámara
- * descentrada.
+ * Comidas (plan de dieta + recetas IA) es la pantalla de inicio (`/`): la app se
+ * centra en qué comer, y la despensa y la lista la acompañan. Alacena vive en
+ * `/alacena`. Una sexta pestaña dejaba la cámara descentrada.
  */
 export default function TabLayout() {
   return (
     <Tabs
       // Los detalles (receta, comida, editar producto) son pestañas ocultas. Con
-      // el "firstRoute" por defecto, volver desde ellos caía siempre en Alacena
-      // en vez de en la pantalla de la que se vino.
+      // el "firstRoute" por defecto, volver desde ellos caía siempre en la primera
+      // pestaña en vez de en la pantalla de la que se vino.
       backBehavior="history"
       screenOptions={{
         headerShown: false,
@@ -36,15 +36,15 @@ export default function TabLayout() {
       <Tabs.Screen
         name="index"
         options={{
-          title: 'Alacena',
-          tabBarIcon: ({ color }) => <Archive size={sizes.iconLg} color={color} />,
+          title: 'Comidas',
+          tabBarIcon: ({ color }) => <Salad size={sizes.iconLg} color={color} />,
         }}
       />
       <Tabs.Screen
-        name="lista"
+        name="alacena"
         options={{
-          title: 'Lista',
-          tabBarIcon: ({ color }) => <ShoppingCart size={sizes.iconLg} color={color} />,
+          title: 'Alacena',
+          tabBarIcon: ({ color }) => <Archive size={sizes.iconLg} color={color} />,
         }}
       />
       {/*
@@ -60,10 +60,10 @@ export default function TabLayout() {
         }}
       />
       <Tabs.Screen
-        name="comidas"
+        name="lista"
         options={{
-          title: 'Comidas',
-          tabBarIcon: ({ color }) => <Salad size={sizes.iconLg} color={color} />,
+          title: 'Lista',
+          tabBarIcon: ({ color }) => <ShoppingCart size={sizes.iconLg} color={color} />,
         }}
       />
       <Tabs.Screen
@@ -87,6 +87,7 @@ export default function TabLayout() {
       <Tabs.Screen name="historial" options={{ href: null }} />
       <Tabs.Screen name="recibo-confirmar" options={{ href: null }} />
       <Tabs.Screen name="alertas" options={{ href: null }} />
+      <Tabs.Screen name="ayuda" options={{ href: null }} />
     </Tabs>
   );
 }

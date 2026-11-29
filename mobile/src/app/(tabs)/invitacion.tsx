@@ -49,7 +49,7 @@ export default function Invitacion() {
     setError(null);
     try {
       await aceptar.mutateAsync(codigo);
-      router.replace('/');
+      router.replace('/alacena');
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'No pudimos unirte al hogar');
     }

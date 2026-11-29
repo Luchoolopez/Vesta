@@ -1,4 +1,4 @@
-import { GoogleGenAI } from '@google/genai';
+import { GoogleGenAI, ThinkingLevel } from '@google/genai';
 import { config } from '../config/config.js';
 import { AppError } from '../utils/app.error.js';
 import { recipesResponseSchema, type RecipeDTO } from '../validations/recipe.validation.js';
@@ -11,6 +11,12 @@ import {
   type MealAiDTO,
 } from '../validations/diet.validation.js';
 import type { IngredientePlan, Momento } from '../models/MealPlanMeal.model.js';
+import {
+  pasosJsonSchema,
+  planJsonSchema,
+  recetasJsonSchema,
+  reciboJsonSchema,
+} from '../validations/ai.schemas.js';
 
 const TIMEOUT_MS = 30_000;
 /** Leer imágenes tarda más que generar texto. */
@@ -67,6 +73,15 @@ function estaSaturado(err: unknown): boolean {
 }
 
 /**
+ * 429 de Gemini: se agotó la cuota de ESE modelo. Reintentar contra el mismo no
+ * sirve; la cuota es por modelo, así que el de respaldo suele tener margen.
+ */
+function sinCuota(err: unknown): boolean {
+  const mensaje = err instanceof Error ? err.message : String(err);
+  return mensaje.includes('RESOURCE_EXHAUSTED') || mensaje.includes('"code":429');
+}
+
+/**
  * Pide JSON a Gemini con reintentos y modelo de respaldo.
  *
  * Lo importante es el respaldo: cuando un modelo está saturado devuelve 503
@@ -84,9 +99,19 @@ async function pedirJson<T>(
     mensajeError: string;
     /** Reintentos máximos (por defecto MAX_RETRIES). Los pedidos largos usan menos. */
     reintentos?: number;
+    /** Modelo principal del pedido (por defecto `config.ai.model`). */
+    modelo?: string;
+    /**
+     * JSON Schema de la respuesta. Gemini lo usa para generar (no solo para
+     * validar después), así que la respuesta llega siempre con la forma pedida
+     * y se evitan reintentos por JSON inválido. Zod sigue validando los rangos.
+     */
+    schema?: Record<string, unknown>;
   },
 ): Promise<T> {
-  const modelos = [...new Set([config.ai.model, config.ai.fallbackModel])].filter(Boolean);
+  const modelos = [
+    ...new Set([opciones.modelo ?? config.ai.model, config.ai.fallbackModel, config.ai.model]),
+  ].filter(Boolean);
   let indiceModelo = 0;
   let lastError: unknown;
   const maxReintentos = opciones.reintentos ?? MAX_RETRIES;
@@ -96,7 +121,7 @@ async function pedirJson<T>(
     const inicio = Date.now();
     try {
       const raw = await withTimeout(
-        callGemini(modelo, contents, opciones.temperature),
+        callGemini(modelo, contents, opciones.temperature, opciones.schema),
         opciones.timeoutMs,
       );
       const resultado = opciones.parse(raw);
@@ -112,9 +137,9 @@ async function pedirJson<T>(
         err instanceof Error ? err.message.slice(0, 200) : err,
       );
 
-      if (estaSaturado(err) && indiceModelo < modelos.length - 1) {
+      if ((estaSaturado(err) || sinCuota(err)) && indiceModelo < modelos.length - 1) {
         indiceModelo += 1;
-        console.warn(`IA: ${modelo} saturado, probando con ${modelos[indiceModelo]}`);
+        console.warn(`IA: ${modelo} saturado o sin cuota, probando con ${modelos[indiceModelo]}`);
         continue; // sin backoff: el respaldo es otro modelo, no el mismo saturado
       }
 
@@ -123,6 +148,9 @@ async function pedirJson<T>(
   }
 
   console.error('IA: falló tras reintentos:', lastError);
+  if (sinCuota(lastError)) {
+    throw AppError.tooMany('Se alcanzó el límite de uso de la IA por ahora. Probá de nuevo más tarde.');
+  }
   throw AppError.serviceUnavailable(
     estaSaturado(lastError)
       ? 'La IA está saturada en este momento. Esperá un minuto y volvé a intentar.'
@@ -138,25 +166,46 @@ export interface ImagenInline {
 
 type Contents = Parameters<GoogleGenAI['models']['generateContent']>[0]['contents'];
 
+/** Modelos que rechazaron el nivel de razonamiento configurado: se piden sin fijarlo. */
+const sinNivelDeRazonamiento = new Set<string>();
+
 async function callGemini(
   modelo: string,
   contents: Contents,
   temperature: number,
+  schema?: Record<string, unknown>,
 ): Promise<string> {
   const ai = getClient();
-  const response = await ai.models.generateContent({
-    model: modelo,
-    contents,
-    config: {
-      responseMimeType: 'application/json',
-      temperature,
-      // Desactiva el "thinking" de los flash 2.5+/3.x → mucho más rápido y barato.
-      thinkingConfig: { thinkingBudget: 0 },
-    },
-  });
-  const text = response.text;
-  if (!text) throw new Error('Respuesta vacía de Gemini');
-  return text;
+  const fijarNivel = !sinNivelDeRazonamiento.has(modelo);
+
+  try {
+    const response = await ai.models.generateContent({
+      model: modelo,
+      contents,
+      config: {
+        responseMimeType: 'application/json',
+        ...(schema ? { responseJsonSchema: schema } : {}),
+        temperature,
+        // Razonamiento mínimo: para estas tareas no mejora el resultado y
+        // multiplicaba el tiempo de respuesta.
+        ...(fijarNivel
+          ? { thinkingConfig: { thinkingLevel: config.ai.thinkingLevel as ThinkingLevel } }
+          : {}),
+      },
+    });
+    const text = response.text;
+    if (!text) throw new Error('Respuesta vacía de Gemini');
+    return text;
+  } catch (err) {
+    // Algunos modelos no aceptan todos los niveles (3.8 rechaza MINIMAL). Se
+    // recuerda y se reintenta una vez sin fijarlo, con su nivel por defecto.
+    const mensaje = err instanceof Error ? err.message : String(err);
+    if (fijarNivel && mensaje.includes('INVALID_ARGUMENT') && /thinking/i.test(mensaje)) {
+      sinNivelDeRazonamiento.add(modelo);
+      return callGemini(modelo, contents, temperature, schema);
+    }
+    throw err;
+  }
 }
 
 /**
@@ -168,6 +217,8 @@ async function callGemini(
  */
 export async function generateRecipes(ingredientes: string[]): Promise<RecipeDTO[]> {
   return pedirJson(buildPrompt(ingredientes), {
+    modelo: config.ai.fastModel,
+    schema: recetasJsonSchema,
     temperature: 0.7,
     timeoutMs: TIMEOUT_MS,
     parse: (raw) => recipesResponseSchema.parse(JSON.parse(raw)).recetas,
@@ -221,6 +272,7 @@ export async function readReceipt(imagenes: ImagenInline[]): Promise<ReceiptItem
   ];
 
   return pedirJson(contents, {
+    schema: reciboJsonSchema,
     // temperature 0: leer un ticket es transcribir, no crear.
     temperature: 0,
     timeoutMs: RECEIPT_TIMEOUT_MS,
@@ -280,7 +332,7 @@ function buildPlanPrompt(p: PedidoPlan, dias: number[]): string {
   // merienda no existe y su parte se reparte entre las demás.
   const totalReparto = p.momentos.reduce((acc, m) => acc + REPARTO[m], 0);
   const reparto = p.momentos
-    .map((m) => `${m} ~${Math.round((p.calorias * REPARTO[m]) / totalReparto)} kcal`)
+    .map((m) => `cada ${m} ~${Math.round((p.calorias * REPARTO[m]) / totalReparto)} kcal`)
     .join(', ');
 
   return [
@@ -292,7 +344,7 @@ function buildPlanPrompt(p: PedidoPlan, dias: number[]): string {
     `Calorías por día: ${p.calorias} kcal (la suma de cada día tiene que quedar a ±8%).`,
     `Proteínas por día: alrededor de ${p.proteinasG} g.`,
     `Comidas de cada día (exactamente estas, una de cada una): ${p.momentos.join(', ')}.`,
-    `Reparto aproximado: ${reparto}.`,
+    `Calorías por comida (respetalas, son las que hacen dar el total del día): ${reparto}.`,
     p.restricciones.length
       ? `RESTRICCIONES Y ALERGIAS (obligatorio respetarlas, sin excepción): ${p.restricciones.join(', ')}.`
       : 'No tiene restricciones alimentarias.',
@@ -300,11 +352,13 @@ function buildPlanPrompt(p: PedidoPlan, dias: number[]): string {
       ? `NO le gustan (no los uses en ninguna comida): ${p.noLeGustan.join(', ')}.`
       : '',
     p.despensa.length
-      ? `Ya tiene en casa: ${p.despensa.join(', ')}. Priorizá usarlos cuando encajen en la dieta, sin forzarlos.`
+      ? `Ya tiene en casa: ${p.despensa.join(', ')}. Usalos en algunas comidas, pero la variedad es más importante: no armes todo alrededor de esos productos.`
       : '',
     '',
     'Reglas:',
-    '- Variá: no repitas el mismo plato principal en estos días.',
+    '- Variá: no repitas el mismo plato en estos días.',
+    '- Alterná la proteína principal de almuerzos y cenas (ej. pollo, carne vacuna, cerdo, huevo, legumbres, queso):',
+    '  ninguna puede aparecer en más de 2 de esas comidas por cada 2 días.',
     '- Reutilizá ingredientes entre días para que la compra sea corta y no se desperdicie nada.',
     '- Nombres de ingredientes genéricos y en singular cuando se pueda (ej "Pechuga de pollo", "Huevo"), sin marcas.',
     `- Cantidades para 1 porción. La unidad tiene que ser exactamente una de: ${UNIDADES_PLAN.join(', ')}.`,
@@ -329,7 +383,15 @@ function buildPlanPrompt(p: PedidoPlan, dias: number[]): string {
  * lo trate como respuesta inválida y reintente: un plan con huecos rompe el
  * calendario.
  */
-function completarPlan(comidas: MealAiDTO[], momentos: Momento[], dias: number[]): MealAiDTO[] {
+/** Cuánto se puede desviar un día del objetivo de calorías antes de rechazarlo. */
+const TOLERANCIA_CALORIAS = 0.12;
+
+function completarPlan(
+  comidas: MealAiDTO[],
+  momentos: Momento[],
+  dias: number[],
+  calorias: number,
+): MealAiDTO[] {
   const vistas = new Map<string, MealAiDTO>();
   for (const c of comidas) {
     if (!momentos.includes(c.momento) || !dias.includes(c.dia)) continue;
@@ -341,7 +403,17 @@ function completarPlan(comidas: MealAiDTO[], momentos: Momento[], dias: number[]
   if (vistas.size !== esperadas) {
     throw new Error(`Plan incompleto: ${vistas.size}/${esperadas} comidas`);
   }
-  return [...vistas.values()];
+
+  // Un día muy lejos del objetivo arruina el seguimiento de calorías: se trata
+  // como respuesta inválida y la tanda se vuelve a pedir.
+  const comidasOk = [...vistas.values()];
+  for (const dia of dias) {
+    const total = comidasOk.filter((c) => c.dia === dia).reduce((acc, c) => acc + c.calorias, 0);
+    if (Math.abs(total - calorias) / calorias > TOLERANCIA_CALORIAS) {
+      throw new Error(`Día ${dia} con ${total} kcal (objetivo ${calorias})`);
+    }
+  }
+  return comidasOk;
 }
 
 /**
@@ -354,6 +426,8 @@ export async function generateMealPlan(pedido: PedidoPlan): Promise<MealAiDTO[]>
   const tandas = await Promise.all(
     TANDAS_DIAS.map((dias) =>
       pedirJson(buildPlanPrompt(pedido, dias), {
+        modelo: config.ai.fastModel,
+        schema: planJsonSchema(dias, pedido.momentos),
         temperature: 0.8,
         timeoutMs: PLAN_TIMEOUT_MS,
         // Cada intento puede tardar bastante: uno solo de respaldo alcanza.
@@ -363,6 +437,7 @@ export async function generateMealPlan(pedido: PedidoPlan): Promise<MealAiDTO[]>
             mealPlanResponseSchema.parse(JSON.parse(raw)).comidas,
             pedido.momentos,
             dias,
+            pedido.calorias,
           ),
         mensajeError: 'No pudimos armar tu plan ahora, probá de nuevo en un momento',
       }),
@@ -389,6 +464,8 @@ export async function generateMealSteps(comida: {
   ].join('\n');
 
   return pedirJson(prompt, {
+    modelo: config.ai.fastModel,
+    schema: pasosJsonSchema,
     temperature: 0.5,
     timeoutMs: TIMEOUT_MS,
     parse: (raw) => mealStepsResponseSchema.parse(JSON.parse(raw)).pasos,

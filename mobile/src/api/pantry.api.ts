@@ -64,3 +64,20 @@ export interface UpdatePantryInput {
 export function updatePantryItem(id: number, input: UpdatePantryInput) {
   return api<PantryItem>(`/pantry/${id}`, { method: 'PATCH', body: input });
 }
+
+/** Tipo de ubicación: el backend lo traduce a la ubicación de ese tipo del hogar. */
+export type TipoUbicacion = 'fridge' | 'pantry' | 'freezer' | 'produce' | 'spices' | 'other';
+
+export interface BulkPantryItem {
+  nombre: string;
+  cantidad?: number;
+  ubicacion?: TipoUbicacion;
+}
+
+/** Alta rápida de varios productos (paso "¿Qué tenés en casa?" del registro). */
+export function addPantryBulk(items: BulkPantryItem[]) {
+  return api<{ repuestos: number; agregados: number; productosCreados: number }>('/pantry/bulk', {
+    method: 'POST',
+    body: { items },
+  });
+}

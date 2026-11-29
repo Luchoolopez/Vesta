@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Linking, Pressable, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 import {
+  CircleQuestionMark,
   Coffee,
   History,
   KeyRound,
@@ -277,6 +278,20 @@ export default function Perfil() {
                 ? `${OBJETIVO_LABEL[dieta.data.objetivo]} · ${formatearKcal(dieta.data.caloriasObjetivo)} kcal/día`
                 : 'Armá tu dieta semanal en un minuto'}
             </Text>
+          </View>
+        </Pressable>
+
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => router.push('/ayuda')}
+          style={({ pressed }) => [styles.hogar, pressed && styles.pressed]}
+        >
+          <View style={styles.hogarIcono}>
+            <CircleQuestionMark size={sizes.iconMd} color={colors.brand} />
+          </View>
+          <View style={styles.invitacionTexto}>
+            <Text style={styles.invitacionTitulo}>Cómo funciona</Text>
+            <Text variant="caption">Guía de cada parte de la app</Text>
           </View>
         </Pressable>
 

@@ -120,7 +120,7 @@ export default function SubirRecibo() {
           accessibilityRole="button"
           accessibilityLabel="Volver"
           hitSlop={8}
-          onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))}
+          onPress={() => (router.canGoBack() ? router.back() : router.replace('/alacena'))}
           style={({ pressed }) => [styles.backBox, pressed && styles.pressed]}
         >
           <ChevronLeft size={sizes.iconSm} color={colors.surface} />

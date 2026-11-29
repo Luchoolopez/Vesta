@@ -103,10 +103,12 @@ mobile/
         login.tsx
         register.tsx
       (tabs)/
-        _layout.tsx               # bottom tabs (Alacena/Lista/[cámara]/Comidas/Perfil)
+        _layout.tsx               # bottom tabs (Comidas/Alacena/[cámara]/Lista/Perfil)
         despensa.tsx
         lista.tsx
-        comidas.tsx               # Mi semana (dieta) + Con lo que tengo (recetas IA)
+        index.tsx                 # Comidas (inicio): Mi semana (dieta) + Con lo que tengo (recetas IA)
+        alacena.tsx               # stock por ubicación
+        ayuda.tsx                 # "Cómo funciona" (desde Perfil)
         comida.tsx                # detalle de una comida del plan
         perfil.tsx
       producto/[id].tsx           # detalle/edición de producto
