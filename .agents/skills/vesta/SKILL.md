@@ -428,6 +428,11 @@ POST   /api/diet/meals/:id/steps       receta paso a paso con IA (solo la 1ª ve
   inicial. El ritmo semanal es la pendiente de una regresión sobre las últimas 4
   semanas (necesita ≥ 7 días de datos); avisa si se baja > 1 kg/semana.
   `GET/POST /api/diet/weight`, `DELETE /api/diet/weight/:id`.
+- **Cambiar una comida** (`POST /api/diet/meals/:id/swap`, `preferencia`:
+  distinta | rapida | despensa; limiter 15/h por persona): la IA propone UNA comida
+  para el mismo día y momento, con las mismas calorías (±15% o se reintenta) y sin
+  repetir los otros platos de la semana. Se reemplaza en el lugar (mismo id) y sin
+  pasos. No se permite si la comida ya está marcada como hecha.
 - **Marcar una comida como hecha descuenta de la Alacena** (`diet.service.updateMeal`):
   busca cada ingrediente en la despensa (`buscarEnDespensa`) y descuenta solo si
   la unidad se puede convertir con certeza (g↔kg, ml↔litro, unidad↔docena).

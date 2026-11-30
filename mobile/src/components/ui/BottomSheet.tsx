@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Animated,
-  Dimensions,
   Keyboard,
   Platform,
   Pressable,
   ScrollView,
   StyleSheet,
   View,
+  useWindowDimensions,
 } from 'react-native';
 import type { ReactNode } from 'react';
 import { colors, fonts, fontSizes, radii, spacing } from '@/theme';
@@ -46,9 +46,12 @@ const USA_DRIVER_NATIVO = Platform.OS !== 'web';
 /** Duración de la animación de apertura/cierre, en ms. */
 const DURACION_CIERRE = 200;
 
-const alto = Dimensions.get('window').height;
 
 export function BottomSheet({ visible, onClose, title, children }: BottomSheetProps) {
+  // Se lee en cada render y no una vez al cargar el módulo: en la web la ventana
+  // cambia de alto (barra del navegador, teclado, rotación) y, si la página cargaba
+  // en una pestaña de fondo, el alto inicial era 0 y la hoja quedaba aplastada.
+  const { height: alto } = useWindowDimensions();
   // Controla si el componente está montado (se desmonta DESPUÉS de la animación de cierre).
   const [mounted, setMounted] = useState(false);
   const translateY = useRef(new Animated.Value(400)).current;

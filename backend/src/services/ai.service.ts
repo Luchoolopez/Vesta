@@ -446,6 +446,85 @@ export async function generateMealPlan(pedido: PedidoPlan): Promise<MealAiDTO[]>
   return tandas.flat();
 }
 
+export interface PedidoCambio {
+  dia: number;
+  momento: Momento;
+  /** La que se reemplaza: no tiene que volver a salir. */
+  titulo: string;
+  calorias: number;
+  proteinasG: number;
+  /** Los otros platos de la semana, para no repetirlos. */
+  otrosPlatos: string[];
+  noLeGustan: string[];
+  restricciones: string[];
+  despensa: string[];
+  preferencia: 'distinta' | 'rapida' | 'despensa';
+}
+
+/** Cuánto se puede alejar el reemplazo de las calorías de la comida original. */
+const TOLERANCIA_CAMBIO = 0.15;
+
+const PEDIDO_PREFERENCIA = {
+  distinta: 'Que sea bien distinta a la que reemplaza (otro tipo de plato y otra proteína).',
+  rapida: 'Que se prepare en 15 minutos o menos.',
+  despensa:
+    'Armala principalmente con lo que ya tiene en casa; si falta algo, que sea poco y fácil de conseguir.',
+} as const;
+
+function buildSwapPrompt(p: PedidoCambio): string {
+  return [
+    'Sos nutricionista y cocinero. Proponé UNA comida para reemplazar otra de un plan semanal,',
+    'para UNA persona, casera y con ingredientes de supermercado argentino.',
+    '',
+    `Momento: ${p.momento} del ${NOMBRE_DIA[p.dia]} (dia ${p.dia}).`,
+    `Calorías: alrededor de ${p.calorias} kcal (±10%). Proteínas: alrededor de ${p.proteinasG} g.`,
+    `Reemplaza a: "${p.titulo}". No la repitas ni propongas una variante de esa.`,
+    p.otrosPlatos.length
+      ? `Ya están en la semana (no repitas ninguno): ${p.otrosPlatos.join('; ')}.`
+      : '',
+    PEDIDO_PREFERENCIA[p.preferencia],
+    p.restricciones.length
+      ? `RESTRICCIONES Y ALERGIAS (obligatorio respetarlas, sin excepción): ${p.restricciones.join(', ')}.`
+      : '',
+    p.noLeGustan.length ? `NO le gustan (no los uses): ${p.noLeGustan.join(', ')}.` : '',
+    p.despensa.length ? `Tiene en casa: ${p.despensa.join(', ')}.` : '',
+    '',
+    `Cantidades para 1 porción. La unidad tiene que ser exactamente una de: ${UNIDADES_PLAN.join(', ')}.`,
+    'No listes sal, pimienta ni agua. "descripcion" es UNA línea corta. Español rioplatense.',
+    '',
+    'Respondé ÚNICAMENTE con JSON válido con esta forma exacta (una sola comida en la lista):',
+    `{"comidas":[{"dia":${p.dia},"momento":"${p.momento}","titulo":"string","descripcion":"string",` +
+      '"ingredientes":[{"nombre":"string","cantidad":1,"unidad":"g"}],' +
+      '"calorias":400,"proteinasG":20,"carbohidratosG":40,"grasasG":10,"tiempoMinutos":15}]}',
+  ]
+    .filter((linea, i, todas) => linea !== '' || todas[i - 1] !== '')
+    .join('\n');
+}
+
+/**
+ * Una comida nueva para reemplazar otra del plan, con las mismas calorías (así
+ * el total del día no cambia) y sin repetir lo que ya hay en la semana.
+ */
+export async function generateMealSwap(pedido: PedidoCambio): Promise<MealAiDTO> {
+  return pedirJson(buildSwapPrompt(pedido), {
+    modelo: config.ai.fastModel,
+    schema: planJsonSchema([pedido.dia], [pedido.momento]),
+    temperature: 0.9,
+    timeoutMs: TIMEOUT_MS,
+    parse: (raw) => {
+      const [comida] = mealPlanResponseSchema.parse(JSON.parse(raw)).comidas;
+      if (comida.titulo.trim().toLowerCase() === pedido.titulo.trim().toLowerCase()) {
+        throw new Error('Devolvió la misma comida');
+      }
+      if (Math.abs(comida.calorias - pedido.calorias) / pedido.calorias > TOLERANCIA_CAMBIO) {
+        throw new Error(`Reemplazo con ${comida.calorias} kcal (pedidas ${pedido.calorias})`);
+      }
+      return { ...comida, dia: pedido.dia, momento: pedido.momento };
+    },
+    mensajeError: 'No pudimos encontrar otra comida ahora, probá de nuevo en un momento',
+  });
+}
+
 /** Pasos de preparación de una comida puntual del plan. */
 export async function generateMealSteps(comida: {
   titulo: string;

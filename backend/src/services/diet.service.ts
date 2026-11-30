@@ -31,6 +31,7 @@ import { registrarDesdePerfil } from './weight.service.js';
 import type {
   AddPlanShoppingInput,
   NutritionProfileInput,
+  SwapMealInput,
   UpdateMealInput,
 } from '../validations/diet.validation.js';
 import * as ai from './ai.service.js';
@@ -628,4 +629,63 @@ export async function addShopping(householdId: number, input: AddPlanShoppingInp
   );
 
   return { agregados: nuevos.length, lista: { id: lista.id, nombre: lista.nombre } };
+}
+
+// ===== Cambiar una comida =====
+
+/**
+ * Reemplaza una comida del plan por otra que pide a la IA, en el mismo día y
+ * momento y con las mismas calorías, así el resto de la semana no se toca.
+ *
+ * Queda con el mismo id (la pantalla de detalle sigue apuntando a ella) y sin
+ * receta: los pasos se piden de nuevo al abrirla. No se puede cambiar una
+ * comida ya marcada como hecha: ya se descontó de la Alacena lo que usaba.
+ */
+export async function swapMeal(
+  userId: number,
+  householdId: number,
+  id: number,
+  input: SwapMealInput,
+) {
+  const [comida, perfil] = await Promise.all([
+    findOwnedMeal(userId, id),
+    NutritionProfile.findOne({ where: { userId } }),
+  ]);
+  if (!perfil) throw AppError.badRequest('Primero completá tu perfil');
+  if (comida.completada) {
+    throw AppError.badRequest('Ya marcaste esta comida como hecha. Destildala para poder cambiarla.');
+  }
+
+  const [hermanas, despensa] = await Promise.all([
+    MealPlanMeal.findAll({ where: { planId: comida.planId }, attributes: ['id', 'titulo'] }),
+    pantryNames(householdId),
+  ]);
+
+  const nueva = await ai.generateMealSwap({
+    dia: comida.dia,
+    momento: comida.momento,
+    titulo: comida.titulo,
+    calorias: comida.calorias,
+    proteinasG: comida.proteinasG,
+    otrosPlatos: hermanas.filter((h) => h.id !== comida.id).map((h) => h.titulo),
+    noLeGustan: perfil.noLeGustan,
+    restricciones: perfil.restricciones,
+    despensa: despensa.slice(0, MAX_DESPENSA_IA),
+    preferencia: input.preferencia ?? 'distinta',
+  });
+
+  await comida.update({
+    titulo: nueva.titulo,
+    descripcion: nueva.descripcion ?? null,
+    ingredientes: nueva.ingredientes,
+    calorias: nueva.calorias,
+    proteinasG: nueva.proteinasG,
+    carbohidratosG: nueva.carbohidratosG,
+    grasasG: nueva.grasasG,
+    tiempoMinutos: nueva.tiempoMinutos,
+    pasos: null,
+    pasosPorciones: null,
+  });
+
+  return detalleComida(comida, householdId, perfil.porciones ?? 1);
 }

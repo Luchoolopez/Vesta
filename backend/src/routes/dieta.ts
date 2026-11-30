@@ -2,10 +2,11 @@ import { Router } from 'express';
 import * as controller from '../controllers/diet.controller.js';
 import { authenticate } from '../middlewares/auth.middleware.js';
 import { validate } from '../middlewares/validateSchema.middleware.js';
-import { aiMealStepsLimiter, aiPlanLimiter } from '../config/rateLimit.js';
+import { aiMealStepsLimiter, aiMealSwapLimiter, aiPlanLimiter } from '../config/rateLimit.js';
 import {
   addPlanShoppingSchema,
   nutritionProfileSchema,
+  swapMealSchema,
   updateMealSchema,
   weightLogSchema,
 } from '../validations/diet.validation.js';
@@ -32,5 +33,6 @@ router.post('/plan/shopping', validate(addPlanShoppingSchema), controller.addSho
 router.get('/meals/:id', controller.getMeal);
 router.patch('/meals/:id', validate(updateMealSchema), controller.updateMeal);
 router.post('/meals/:id/steps', aiMealStepsLimiter, controller.generateMealSteps);
+router.post('/meals/:id/swap', aiMealSwapLimiter, validate(swapMealSchema), controller.swapMeal);
 
 export default router;

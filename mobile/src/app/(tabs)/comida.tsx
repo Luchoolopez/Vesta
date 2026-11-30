@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
-import { ArrowLeft, Check, ShoppingCart, CalendarDays } from 'lucide-react-native';
+import { ArrowLeft, Check, ShoppingCart, CalendarDays, Shuffle } from 'lucide-react-native';
 import { Button, Screen, Text } from '@/components/ui';
 import { MomentoIcon } from '@/components/diet/MomentoIcon';
 import { StockAviso } from '@/components/diet/StockAviso';
+import { SwapMealSheet } from '@/components/diet/SwapMealSheet';
 import type { MovimientoStock } from '@/api/diet.api';
 import { useGenerateMealSteps, useMeal, useToggleMeal } from '@/hooks/useDiet';
 import { ApiError } from '@/api/client';
@@ -26,6 +27,8 @@ export default function ComidaDetalle() {
   const toggle = useToggleMeal();
   const [movimiento, setMovimiento] = useState<MovimientoStock | null>(null);
   const cerrarMovimiento = useCallback(() => setMovimiento(null), []);
+  const [cambiando, setCambiando] = useState(false);
+  const [cambiada, setCambiada] = useState(false);
 
   // Se pide la receta una sola vez por apertura: si falla, que lo reintente la
   // persona con el botón, no un efecto en loop.
@@ -191,10 +194,44 @@ export default function ComidaDetalle() {
                 </Text>
               ) : null}
               <StockAviso movimiento={movimiento} onClose={cerrarMovimiento} />
+
+              {/* Ya comida, ya se descontó de la Alacena: no se ofrece cambiarla. */}
+              {!comida.completada ? (
+                <Button
+                  title="Cambiar esta comida"
+                  variant="ghost"
+                  icon={<Shuffle size={sizes.iconMd} color={colors.brand} />}
+                  onPress={() => {
+                    setCambiada(false);
+                    setCambiando(true);
+                  }}
+                />
+              ) : null}
+              {cambiada ? (
+                <Text variant="caption" color={colors.brand} style={styles.notaStock}>
+                  Listo, la cambiamos. Las calorías del día siguen iguales.
+                </Text>
+              ) : null}
             </View>
           </>
         )}
       </ScrollView>
+
+      {comida ? (
+        <SwapMealSheet
+          visible={cambiando}
+          comidaId={comida.id}
+          titulo={comida.titulo}
+          onClose={() => setCambiando(false)}
+          onSwapped={() => {
+            setCambiando(false);
+            setCambiada(true);
+            // La comida nueva viene sin receta: se vuelve a pedir.
+            pedida.current = null;
+            steps.reset();
+          }}
+        />
+      ) : null}
     </Screen>
   );
 }

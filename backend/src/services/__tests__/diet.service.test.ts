@@ -5,6 +5,7 @@ vi.mock('../ai.service.js', () => ({
   generateRecipes: vi.fn(),
   generateMealPlan: vi.fn(),
   generateMealSteps: vi.fn(),
+  generateMealSwap: vi.fn(),
 }));
 
 import {
@@ -26,6 +27,7 @@ import type { Momento } from '../../models/MealPlanMeal.model.js';
 
 const mockedPlan = vi.mocked(ai.generateMealPlan);
 const mockedSteps = vi.mocked(ai.generateMealSteps);
+const mockedSwap = vi.mocked(ai.generateMealSwap);
 
 let householdId: number;
 let userId: number;
@@ -442,5 +444,77 @@ describe('porciones (cocinar para varias personas)', () => {
 
     await diet.updateMeal(userId, householdId, cena.id, { completada: true });
     expect(await stockDe(huevos)).toBe(2); // 2 huevos × 2 personas
+  });
+});
+
+describe('cambiar una comida', () => {
+  const nueva = {
+    dia: 0,
+    momento: 'cena' as const,
+    titulo: 'Wok de verduras con huevo',
+    descripcion: 'Rápido y liviano',
+    ingredientes: [{ nombre: 'Zapallito', cantidad: 1, unidad: 'unidad' }],
+    calorias: 510,
+    proteinasG: 28,
+    carbohidratosG: 40,
+    grasasG: 18,
+    tiempoMinutos: 15,
+  };
+
+  beforeEach(async () => {
+    mockedSwap.mockReset();
+    mockedSwap.mockResolvedValue(nueva);
+    await diet.saveProfile(userId, perfil);
+    mockedPlan.mockResolvedValue(semana());
+  });
+
+  async function cenaDelLunes() {
+    const plan = await diet.generatePlan(userId, householdId);
+    return plan!.comidas.find((c) => c.dia === 0 && c.momento === 'cena')!;
+  }
+
+  it('la reemplaza en el mismo lugar, con las mismas calorías y sin receta', async () => {
+    const cena = await cenaDelLunes();
+    const r = await diet.swapMeal(userId, householdId, cena.id, { preferencia: 'rapida' });
+
+    expect(r.id).toBe(cena.id);
+    expect(r.titulo).toBe('Wok de verduras con huevo');
+    expect(r.pasos).toBeNull();
+
+    const pedido = mockedSwap.mock.calls[0][0];
+    expect(pedido.calorias).toBe(cena.calorias);
+    expect(pedido.preferencia).toBe('rapida');
+    expect(pedido.restricciones).toEqual(['Sin TACC']);
+    expect(pedido.otrosPlatos).toHaveLength(20); // los otros 20 platos de la semana
+    expect(pedido.otrosPlatos).not.toContain(cena.titulo);
+  });
+
+  it('después del cambio, la receta se vuelve a pedir', async () => {
+    const cena = await cenaDelLunes();
+    mockedSteps.mockResolvedValue(['Paso viejo']);
+    await diet.generateMealSteps(userId, householdId, cena.id);
+
+    await diet.swapMeal(userId, householdId, cena.id, {});
+    mockedSteps.mockResolvedValue(['Paso nuevo']);
+    const r = await diet.generateMealSteps(userId, householdId, cena.id);
+    expect(r.pasos).toEqual(['Paso nuevo']);
+  });
+
+  it('no deja cambiar una comida ya marcada como hecha', async () => {
+    const cena = await cenaDelLunes();
+    await diet.updateMeal(userId, householdId, cena.id, { completada: true });
+
+    await expect(diet.swapMeal(userId, householdId, cena.id, {})).rejects.toMatchObject({
+      statusCode: 400,
+    });
+    expect(mockedSwap).not.toHaveBeenCalled();
+  });
+
+  it('no deja cambiar comidas del plan de otra persona', async () => {
+    const cena = await cenaDelLunes();
+    const otra = await User.create({ householdId, email: 'x@test.com', passwordHash: 'x', nombre: 'X' });
+    await expect(diet.swapMeal(otra.id, householdId, cena.id, {})).rejects.toMatchObject({
+      statusCode: 404,
+    });
   });
 });

@@ -32,6 +32,15 @@ export const weightLogSchema = z.object({
 });
 export type WeightLogInput = z.infer<typeof weightLogSchema>;
 
+/** Qué se busca al cambiar una comida del plan. */
+export const PREFERENCIAS_CAMBIO = ['distinta', 'rapida', 'despensa'] as const;
+export type PreferenciaCambio = (typeof PREFERENCIAS_CAMBIO)[number];
+
+export const swapMealSchema = z.object({
+  preferencia: z.enum(PREFERENCIAS_CAMBIO).default('distinta'),
+});
+export type SwapMealInput = z.input<typeof swapMealSchema>;
+
 /** Seguimiento: marcar una comida como hecha (o deshacerlo). */
 export const updateMealSchema = z.object({
   completada: z.boolean(),
@@ -50,8 +59,11 @@ export type AddPlanShoppingInput = z.infer<typeof addPlanShoppingSchema>;
 /** Unidades que se le permiten a la IA, para poder sumar cantidades en la semana. */
 export const UNIDADES_PLAN = ['g', 'ml', 'unidad', 'cda', 'cdita', 'taza'] as const;
 
+/** "atún en lata" → "Atún en lata": la IA a veces devuelve todo en minúscula. */
+const conMayuscula = (texto: string) => texto.charAt(0).toLocaleUpperCase('es') + texto.slice(1);
+
 const ingredientePlanSchema = z.object({
-  nombre: z.string().trim().min(1).max(120),
+  nombre: z.string().trim().min(1).max(120).transform(conMayuscula),
   cantidad: z.number().positive().max(5000),
   // Si la IA inventa otra unidad no se descarta el plan entero: cae a "unidad".
   unidad: z.string().transform((u) => {

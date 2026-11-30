@@ -98,3 +98,17 @@ export const aiMealStepsLimiter = rateLimit({
     });
   },
 });
+
+/** Cambiar una comida del plan: un pedido chico, pero que se puede tocar en cadena. */
+export const aiMealSwapLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  limit: 15,
+  standardHeaders: true,
+  legacyHeaders: false,
+  keyGenerator: (req: Request) => String(req.auth?.userId ?? 'anon'),
+  handler: (_req, res) => {
+    res.status(429).json({
+      error: 'Ya cambiaste varias comidas en la última hora. Probá de nuevo más tarde.',
+    });
+  },
+});

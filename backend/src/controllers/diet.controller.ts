@@ -58,3 +58,9 @@ export const addWeight = asyncHandler(async (req, res) => {
 export const removeWeight = asyncHandler(async (req, res) => {
   res.json(await peso.borrar(req.auth!.userId, Number(req.params.id)));
 });
+
+export const swapMeal = asyncHandler(async (req, res) => {
+  res.json(
+    await service.swapMeal(req.auth!.userId, req.auth!.householdId, Number(req.params.id), req.body),
+  );
+});

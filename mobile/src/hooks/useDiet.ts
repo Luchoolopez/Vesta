@@ -4,6 +4,8 @@ import {
   addWeight,
   getWeight,
   removeWeight,
+  swapMeal,
+  type PreferenciaCambio,
   generateMealPlan,
   generateMealSteps,
   getMeal,
@@ -183,4 +185,23 @@ export function useAddWeight() {
 
 export function useRemoveWeight() {
   return useWeightMutation((id: number) => removeWeight(id));
+}
+
+/**
+ * Cambia una comida por otra. Es un pedido a la IA (tarda unos segundos) y está
+ * limitado por hora, así que no se reintenta solo.
+ */
+export function useSwapMeal() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, preferencia }: { id: number; preferencia: PreferenciaCambio }) =>
+      swapMeal(id, preferencia),
+    retry: false,
+    onSuccess: (comida) => {
+      queryClient.setQueryData(queryKeys.dietMeal(comida.id), comida);
+      // Cambian el título en el calendario y los ingredientes que faltan comprar.
+      void queryClient.invalidateQueries({ queryKey: queryKeys.dietPlan });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.dietShopping });
+    },
+  });
 }

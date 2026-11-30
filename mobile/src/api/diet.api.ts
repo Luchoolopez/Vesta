@@ -141,6 +141,17 @@ export function generateMealSteps(id: number) {
   return api<MealDetail>(`/diet/meals/${id}/steps`, { method: 'POST' });
 }
 
+/** Qué se busca al cambiar una comida del plan. */
+export type PreferenciaCambio = 'distinta' | 'rapida' | 'despensa';
+
+/**
+ * Reemplaza una comida por otra que propone la IA (mismo día, momento y
+ * calorías). Vuelve sin receta: se pide de nuevo al abrirla.
+ */
+export function swapMeal(id: number, preferencia: PreferenciaCambio) {
+  return api<MealDetail>(`/diet/meals/${id}/swap`, { method: 'POST', body: { preferencia } });
+}
+
 /** Qué pasó con la Alacena al marcar (o desmarcar) una comida. */
 export interface MovimientoStock {
   accion: 'descontado' | 'devuelto' | 'ninguno';
