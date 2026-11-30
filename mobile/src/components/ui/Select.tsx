@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import { Animated, Easing, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { Animated, Easing, Pressable, StyleSheet, View } from 'react-native';
 import { Check, ChevronDown } from 'lucide-react-native';
 import { colors, radii, sizes, spacing } from '@/theme';
 import { Field } from './Field';

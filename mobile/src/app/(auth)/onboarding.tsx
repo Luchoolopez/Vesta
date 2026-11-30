@@ -1,25 +1,28 @@
 import { router } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 import { PantryIllustration } from '@/components/PantryIllustration';
-import { Button, Logo, Screen, Text } from '@/components/ui';
+import { Button, Screen, Text } from '@/components/ui';
 import { colors, fonts, fontSizes, spacing } from '@/theme';
 import { AuthHeader } from '@/components/AuthHeader';
 
-/** Pantalla de bienvenida (primer arranque). */
+/**
+ * Pantalla de bienvenida (primer arranque). La app se presenta por lo central,
+ * el plan de comidas, y la despensa como lo que lo hace posible.
+ */
 export default function Onboarding() {
   return (
     <Screen style={styles.screen}>
       <View style={styles.top}>
-        <AuthHeader subtitle="Una nueva forma digital de organizacion" />
+        <AuthHeader subtitle="Comé mejor con lo que tenés en casa" />
         <PantryIllustration />
       </View>
 
       <View style={styles.bottom}>
         <View style={styles.textGroup}>
-          <Text style={styles.title}>Tu despensa, inteligente</Text>
+          <Text style={styles.title}>Tu semana de comidas, resuelta</Text>
           <Text style={styles.body}>
-            Organiza tu stock, prevé faltantes de forma automática y descubre recetas sugeridas con
-            lo que ya tenes.
+            Te armamos un plan de comidas a tu medida, lo cruzamos con lo que tenés en casa y te
+            decimos qué comprar. Sin desperdiciar nada.
           </Text>
         </View>
 

@@ -47,7 +47,7 @@ export default function Register() {
 
   return (
     <FormScreen>
-      <AuthHeader subtitle="Crea tu cuenta en segundos" />
+      <AuthHeader subtitle="Creá tu cuenta en segundos" />
 
       <View style={styles.form}>
         <View style={styles.inputs}>

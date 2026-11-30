@@ -32,7 +32,7 @@ export default function Login() {
 
   return (
     <FormScreen>
-      <AuthHeader subtitle="Tu despensa, inteligente" />
+      <AuthHeader subtitle="Tu plan de comidas y tu despensa" />
 
       <View style={styles.form}>
         <Input

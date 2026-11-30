@@ -83,10 +83,6 @@ function RootNavigator() {
       <Stack.Screen name="(tabs)" />
       {/* Cuestionario de dieta: pantalla completa, sin la barra de pestañas. */}
       <Stack.Screen name="configurar-dieta" />
-      <Stack.Screen
-        name="modal"
-        options={{ presentation: 'modal', title: 'Modal', headerShown: true }}
-      />
     </Stack>
   );
 }
