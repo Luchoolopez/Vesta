@@ -203,6 +203,32 @@ async function migrarDieta(): Promise<void> {
 }
 
 /**
+ * Login con Google: las cuentas creadas así no tienen contraseña, así que
+ * `password_hash` pasa a aceptar NULL, y se agrega `google_id` para reconocer
+ * la cuenta aunque después cambie el email.
+ */
+async function migrarLoginGoogle(): Promise<void> {
+  await asegurarColumna('users', 'google_id', {
+    type: DataTypes.STRING(64),
+    allowNull: true,
+    unique: true,
+  });
+
+  const qi = sequelize.getQueryInterface();
+  const tablas = await qi.showAllTables();
+  if (!tablas.includes('users')) return;
+
+  const columnas = await qi.describeTable('users');
+  if (columnas.password_hash && !columnas.password_hash.allowNull) {
+    await qi.changeColumn('users', 'password_hash', {
+      type: DataTypes.STRING(255),
+      allowNull: true,
+    });
+    console.log('✅ users.password_hash ahora acepta NULL');
+  }
+}
+
+/**
  * Alinea los modelos con la base.
  *
  * **La fuente de verdad del schema es `db/init-01.sql`**, no esto.
@@ -217,6 +243,7 @@ async function migrarDieta(): Promise<void> {
 export async function syncModels(): Promise<void> {
   await backfillShoppingLists();
   await migrarDieta();
+  await migrarLoginGoogle();
 
   if (config.db.sync === 'alter') {
     console.warn('⚠️  DB_SYNC=alter: Sequelize va a modificar el schema. No usar en producción.');

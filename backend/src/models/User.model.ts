@@ -16,7 +16,13 @@ export class User extends Model<InferAttributes<User>, InferCreationAttributes<U
   declare id: CreationOptional<number>;
   declare householdId: number;
   declare email: string;
-  declare passwordHash: string;
+  /**
+   * Hash de la contraseña. NULL en las cuentas creadas con Google que nunca
+   * definieron una (pueden hacerlo después con "Olvidé mi contraseña").
+   */
+  declare passwordHash: CreationOptional<string | null>;
+  /** `sub` de la cuenta de Google vinculada, si entró alguna vez con Google. */
+  declare googleId: CreationOptional<string | null>;
   declare nombre: string;
   declare apellido: CreationOptional<string | null>;
   declare telefono: CreationOptional<string | null>;
@@ -48,7 +54,8 @@ User.init(
     id: { type: DataTypes.INTEGER.UNSIGNED, autoIncrement: true, primaryKey: true },
     householdId: { type: DataTypes.INTEGER.UNSIGNED, allowNull: false },
     email: { type: DataTypes.STRING(180), allowNull: false, unique: true },
-    passwordHash: { type: DataTypes.STRING(255), allowNull: false },
+    passwordHash: { type: DataTypes.STRING(255), allowNull: true },
+    googleId: { type: DataTypes.STRING(64), allowNull: true, unique: true },
     nombre: { type: DataTypes.STRING(120), allowNull: false },
     apellido: { type: DataTypes.STRING(120), allowNull: true },
     telefono: { type: DataTypes.STRING(40), allowNull: true },

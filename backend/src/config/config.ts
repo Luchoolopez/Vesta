@@ -32,6 +32,19 @@ export const config = {
 
   clientUrl: process.env.CLIENT_URL ?? '*',
 
+  google: {
+    /**
+     * Client IDs de OAuth de Google que pueden emitir tokens para Vesta (web,
+     * iOS y Android, separados por coma). El ID token que manda la app tiene
+     * que estar dirigido a alguno de estos: si no, alguien podría loguearse con
+     * un token emitido para otra app. Vacío = login con Google deshabilitado.
+     */
+    clientIds: (process.env.GOOGLE_CLIENT_IDS ?? '')
+      .split(',')
+      .map((id) => id.trim())
+      .filter(Boolean),
+  },
+
   mail: {
     apiKey: process.env.RESEND_API_KEY ?? '',
     /**

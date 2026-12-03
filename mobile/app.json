@@ -5,7 +5,7 @@
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
-    "scheme": "vesta",
+    "scheme": ["vesta", "com.luchoolopez.vesta"],
     "userInterfaceStyle": "automatic",
     "newArchEnabled": true,
     "ios": {
@@ -52,7 +52,8 @@
         {
           "photosPermission": "Vesta accede a tus fotos para que puedas subir el recibo desde la galería."
         }
-      ]
+      ],
+      "expo-web-browser"
     ],
     "experiments": {
       "typedRoutes": true,

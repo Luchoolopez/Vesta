@@ -3,6 +3,7 @@ import { Stack, useRouter, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useFonts } from 'expo-font';
 import * as SplashScreen from 'expo-splash-screen';
+import * as WebBrowser from 'expo-web-browser';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
@@ -35,6 +36,14 @@ export { ErrorScreen as ErrorBoundary };
  * solo apenas montaba la app y quedaba un parpadeo en blanco mientras cargaban.
  */
 void SplashScreen.preventAutoHideAsync();
+
+/**
+ * Login con Google en la web: Google vuelve a la app dentro del popup que abrió
+ * `expo-auth-session`. Esto le pasa el resultado a la ventana original y cierra
+ * el popup. Tiene que correr al cargar cualquier ruta (Google vuelve al origen
+ * del sitio). En nativo no hace nada.
+ */
+WebBrowser.maybeCompleteAuthSession();
 
 /**
  * Manda al usuario al grupo de rutas que corresponde según la sesión.

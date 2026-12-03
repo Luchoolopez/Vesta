@@ -79,8 +79,8 @@ describe('resetPassword', () => {
     await auth.resetPassword({ codigo: leerCodigo(), password: 'nuevaClave123' });
 
     const user = await User.findByPk(userId);
-    expect(await comparePassword('nuevaClave123', user!.passwordHash)).toBe(true);
-    expect(await comparePassword('secreto123', user!.passwordHash)).toBe(false);
+    expect(await comparePassword('nuevaClave123', user!.passwordHash!)).toBe(true);
+    expect(await comparePassword('secreto123', user!.passwordHash!)).toBe(false);
   });
 
   it('acepta el código en minúsculas y con espacios', async () => {

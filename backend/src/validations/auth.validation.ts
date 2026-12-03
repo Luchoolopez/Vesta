@@ -12,6 +12,13 @@ export const loginSchema = z.object({
   password: z.string().min(1, 'La contraseña es obligatoria'),
 });
 
+/** Login con Google: el ID token que devolvió Google a la app. */
+export const googleSchema = z.object({
+  idToken: z.string().min(10, 'Token de Google inválido'),
+});
+
+export type GoogleInput = z.infer<typeof googleSchema>;
+
 export const refreshSchema = z.object({
   refreshToken: z.string().min(10, 'Refresh token inválido'),
 });
@@ -42,9 +49,19 @@ export const resetPasswordSchema = z.object({
 export type ForgotPasswordInput = z.infer<typeof forgotPasswordSchema>;
 export type ResetPasswordInput = z.infer<typeof resetPasswordSchema>;
 
-/** Borrar la cuenta pide la contraseña: es irreversible. */
-export const deleteAccountSchema = z.object({
-  password: z.string().min(1, 'Ingresá tu contraseña para confirmar'),
-});
+/**
+ * Borrar la cuenta pide confirmar la identidad: es irreversible. Con la
+ * contraseña, o, en cuentas de Google sin contraseña, volviendo a entrar con
+ * Google (un ID token recién emitido).
+ */
+export const deleteAccountSchema = z
+  .object({
+    password: z.string().min(1).optional(),
+    googleIdToken: z.string().min(10).optional(),
+  })
+  .refine((d) => d.password || d.googleIdToken, {
+    message: 'Ingresá tu contraseña para confirmar',
+    path: ['password'],
+  });
 
 export type DeleteAccountInput = z.infer<typeof deleteAccountSchema>;

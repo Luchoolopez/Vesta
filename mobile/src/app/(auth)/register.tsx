@@ -3,23 +3,19 @@ import { Linking, Pressable, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 import { AuthHeader } from '@/components/AuthHeader';
 import { FormScreen } from '@/components/FormScreen';
+import { GoogleSignInButton, SeparadorO, googleDisponible } from '@/components/GoogleSignInButton';
 import { Button, Checkbox, Input, Text } from '@/components/ui';
 import { useAuth } from '@/context/AuthContext';
 import { ApiError } from '@/api/client';
 import { colors, fonts, fontSizes, spacing } from '@/theme';
+import { PRIVACIDAD_URL } from '@/utils/privacidad';
 
-/**
- * Política de privacidad publicada. Se abre en el navegador en vez de
- * duplicar el texto adentro de la app: así hay una sola versión que mantener,
- * y es la misma URL que se le declara a Google Play.
- */
-const PRIVACIDAD_URL = 'https://vesta-privacidad.vercel.app/';
 
 /** El backend exige mínimo 8 caracteres (auth.validation.ts). */
 const MIN_PASSWORD = 8;
 
 export default function Register() {
-  const { signUp } = useAuth();
+  const { signUp, signInWithGoogle } = useAuth();
   const [nombre, setNombre] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -39,6 +35,15 @@ export default function Register() {
       setError(err instanceof ApiError ? err.message : 'No pudimos conectar con el servidor');
     } finally {
       setLoading(false);
+    }
+  };
+
+  const onGoogle = async (idToken: string) => {
+    setError(null);
+    try {
+      await signInWithGoogle(idToken);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'No pudimos conectar con el servidor');
     }
   };
 
@@ -107,6 +112,20 @@ export default function Register() {
 
         <View style={styles.cta}>
           <Button title="Crear cuenta" onPress={onSubmit} loading={loading} disabled={disabled} />
+
+          {googleDisponible ? (
+            <>
+              <SeparadorO />
+              {/* Igual que el registro por email: sin aceptar la política no se
+                  crea la cuenta. */}
+              <GoogleSignInButton
+                title="Registrarme con Google"
+                onIdToken={onGoogle}
+                onError={setError}
+                disabled={!terms || loading}
+              />
+            </>
+          ) : null}
 
           <Pressable
             accessibilityRole="link"

@@ -41,7 +41,10 @@ CREATE TABLE IF NOT EXISTS users (
   id                    INT UNSIGNED NOT NULL AUTO_INCREMENT,
   household_id          INT UNSIGNED NOT NULL,
   email                 VARCHAR(180) NOT NULL,
-  password_hash         VARCHAR(255) NOT NULL,
+  -- NULL en cuentas creadas con Google que nunca definieron contraseña.
+  password_hash         VARCHAR(255) NULL,
+  -- `sub` de la cuenta de Google vinculada (login con Google).
+  google_id             VARCHAR(64)  NULL,
   nombre                VARCHAR(120) NOT NULL,
   apellido              VARCHAR(120) NULL,
   telefono              VARCHAR(40)  NULL,
@@ -56,6 +59,7 @@ CREATE TABLE IF NOT EXISTS users (
   updated_at            DATETIME NULL,
   PRIMARY KEY (id),
   UNIQUE KEY uniq_users_email (email),
+  UNIQUE KEY uniq_users_google_id (google_id),
   KEY idx_users_household (household_id),
   KEY idx_users_household_origen (household_origen_id),
   CONSTRAINT fk_users_household FOREIGN KEY (household_id)

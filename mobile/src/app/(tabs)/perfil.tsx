@@ -25,6 +25,8 @@ import { PasosIOS } from '@/components/InstallBanner';
 import { useAuth } from '@/context/AuthContext';
 import { ApiError } from '@/api/client';
 import { calcularCambiosPerfil, iniciales } from '@/utils/perfil';
+import { PRIVACIDAD_URL } from '@/utils/privacidad';
+import { GoogleSignInButton, googleDisponible } from '@/components/GoogleSignInButton';
 import { colors, fonts, fontSizes, radii, shadows, sizes, spacing } from '@/theme';
 
 /** Portfolio del autor, linkeado desde la tarjeta del proyecto. */
@@ -33,8 +35,6 @@ const PORTFOLIO_URL = 'https://luciano-portafolio.vercel.app/';
 /** Link de Cafecito. Sale de env para no dejar la cuenta hardcodeada. */
 const CAFECITO_URL = process.env.EXPO_PUBLIC_CAFECITO_URL ?? 'https://cafecito.app/vesta_app';
 
-/** Política publicada. Es la misma URL que se declara en Google Play. */
-const PRIVACIDAD_URL = 'https://vesta-privacidad.vercel.app/';
 
 export default function Perfil() {
   const { user, signOut, updateProfile, deleteAccount } = useAuth();
@@ -68,11 +68,26 @@ export default function Perfil() {
   const [errorBorrar, setErrorBorrar] = useState<string | null>(null);
   const [borrandoAhora, setBorrandoAhora] = useState(false);
 
+  /**
+   * Las cuentas creadas con Google no tienen contraseña: se confirma volviendo
+   * a entrar con Google. `!== false` por si el backend todavía no manda el campo.
+   */
+  const tienePassword = user?.tienePassword !== false;
+
+  const onBorrarConGoogle = async (googleIdToken: string) => {
+    setErrorBorrar(null);
+    try {
+      await deleteAccount({ googleIdToken });
+    } catch (err) {
+      setErrorBorrar(err instanceof ApiError ? err.message : 'No pudimos borrar la cuenta');
+    }
+  };
+
   const onBorrarCuenta = async () => {
     setErrorBorrar(null);
     setBorrandoAhora(true);
     try {
-      await deleteAccount(passwordBorrar);
+      await deleteAccount({ password: passwordBorrar });
       // Al quedar sin sesión, el navegador raíz vuelve solo al onboarding.
     } catch (err) {
       setErrorBorrar(err instanceof ApiError ? err.message : 'No pudimos borrar la cuenta');
@@ -410,13 +425,21 @@ export default function Perfil() {
               : 'Como estás sola en tu hogar, también se borran tu despensa, tus listas y tus recetas.'}
           </Text>
 
-          <Input
-            label="Confirmá con tu contraseña"
-            value={passwordBorrar}
-            onChangeText={setPasswordBorrar}
-            secureToggle
-            autoCapitalize="none"
-          />
+          {tienePassword ? (
+            <Input
+              label="Confirmá con tu contraseña"
+              value={passwordBorrar}
+              onChangeText={setPasswordBorrar}
+              secureToggle
+              autoCapitalize="none"
+            />
+          ) : (
+            <Text variant="caption">
+              {googleDisponible
+                ? 'Tu cuenta es de Google: para confirmar, volvé a elegir tu cuenta de Google.'
+                : 'Tu cuenta es de Google y desde acá no se puede confirmar con Google. Borrala desde la versión web, o cerrá sesión y definí una contraseña con "¿Olvidaste tu contraseña?".'}
+            </Text>
+          )}
 
           {errorBorrar ? (
             <Text variant="caption" color={colors.danger}>
@@ -424,13 +447,21 @@ export default function Perfil() {
             </Text>
           ) : null}
 
-          <Button
-            title="Borrar mi cuenta"
-            variant="danger"
-            loading={borrandoAhora}
-            disabled={!passwordBorrar}
-            onPress={() => void onBorrarCuenta()}
-          />
+          {tienePassword ? (
+            <Button
+              title="Borrar mi cuenta"
+              variant="danger"
+              loading={borrandoAhora}
+              disabled={!passwordBorrar}
+              onPress={() => void onBorrarCuenta()}
+            />
+          ) : googleDisponible ? (
+            <GoogleSignInButton
+              title="Confirmar con Google y borrar"
+              onIdToken={onBorrarConGoogle}
+              onError={setErrorBorrar}
+            />
+          ) : null}
           <Button title="Cancelar" variant="secondary" onPress={() => setBorrando(false)} />
         </View>
       </BottomSheet>

@@ -37,7 +37,7 @@ async function sumarAlHogar(nombre: string, email: string) {
 
 describe('deleteAccount — confirmación', () => {
   it('exige la contraseña correcta', async () => {
-    await expect(auth.deleteAccount(sola.id, 'equivocada')).rejects.toThrow(/no es correcta/);
+    await expect(auth.deleteAccount(sola.id, { password: 'equivocada' })).rejects.toThrow(/no es correcta/);
 
     // No borró nada.
     expect(await User.findByPk(sola.id)).not.toBeNull();
@@ -46,7 +46,7 @@ describe('deleteAccount — confirmación', () => {
 
 describe('deleteAccount — última persona del hogar', () => {
   it('borra la cuenta y el hogar entero', async () => {
-    const resultado = await auth.deleteAccount(sola.id, 'secreto123');
+    const resultado = await auth.deleteAccount(sola.id, { password: 'secreto123' });
 
     expect(resultado.hogarBorrado).toBe(true);
     expect(await User.findByPk(sola.id)).toBeNull();
@@ -66,7 +66,7 @@ describe('deleteAccount — última persona del hogar', () => {
       cantidadMinima: 1,
     });
 
-    await auth.deleteAccount(sola.id, 'secreto123');
+    await auth.deleteAccount(sola.id, { password: 'secreto123' });
 
     // Sin nadie en el hogar, nada de esto le sirve a nadie.
     expect(await Product.count({ where: { householdId: sola.householdId } })).toBe(0);
@@ -80,7 +80,7 @@ describe('deleteAccount — con más gente en el hogar', () => {
     const juan = await sumarAlHogar('Juan', 'juan@vesta.dev');
     await Product.create({ householdId: sola.householdId, nombre: 'Leche', unidad: 'litro' });
 
-    const resultado = await auth.deleteAccount(juan.id, 'secreto123');
+    const resultado = await auth.deleteAccount(juan.id, { password: 'secreto123' });
 
     expect(resultado.hogarBorrado).toBe(false);
     expect(await Household.findByPk(sola.householdId)).not.toBeNull();
@@ -91,7 +91,7 @@ describe('deleteAccount — con más gente en el hogar', () => {
     const juan = await sumarAlHogar('Juan', 'juan@vesta.dev');
     await sumarAlHogar('Ana', 'ana@vesta.dev');
 
-    const resultado = await auth.deleteAccount(sola.id, 'secreto123');
+    const resultado = await auth.deleteAccount(sola.id, { password: 'secreto123' });
 
     // Sin esto el hogar quedaría sin nadie que pueda invitar ni sacar miembros.
     expect(resultado.nuevoAdministrador).toBe('Juan');
@@ -101,7 +101,7 @@ describe('deleteAccount — con más gente en el hogar', () => {
   it('si se va un miembro común, nadie cambia de rol', async () => {
     const juan = await sumarAlHogar('Juan', 'juan@vesta.dev');
 
-    const resultado = await auth.deleteAccount(juan.id, 'secreto123');
+    const resultado = await auth.deleteAccount(juan.id, { password: 'secreto123' });
 
     expect(resultado.nuevoAdministrador).toBeNull();
     expect((await User.findByPk(sola.id))?.rolHogar).toBe('owner');
@@ -118,7 +118,7 @@ describe('deleteAccount — con más gente en el hogar', () => {
       cantidad: 1,
     });
 
-    await auth.deleteAccount(juan.id, 'secreto123');
+    await auth.deleteAccount(juan.id, { password: 'secreto123' });
 
     // El resto del hogar no tiene por qué perder el registro de su despensa.
     const movimientos = await ActivityLog.findAll({ where: { householdId: sola.householdId } });

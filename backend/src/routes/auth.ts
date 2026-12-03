@@ -5,6 +5,7 @@ import { validate } from '../middlewares/validateSchema.middleware.js';
 import {
   registerSchema,
   loginSchema,
+  googleSchema,
   refreshSchema,
   updateMeSchema,
   deleteAccountSchema,
@@ -17,6 +18,7 @@ const router = Router();
 
 router.post('/register', validate(registerSchema), authController.register);
 router.post('/login', loginLimiter, validate(loginSchema), authController.login);
+router.post('/google', loginLimiter, validate(googleSchema), authController.google);
 router.post('/refresh', validate(refreshSchema), authController.refresh);
 router.post(
   '/forgot-password',

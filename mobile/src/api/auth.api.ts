@@ -11,6 +11,8 @@ export interface User {
   politicaAceptadaEn: string | null;
   householdId: number;
   rolHogar: 'owner' | 'member';
+  /** false en cuentas creadas con Google que nunca definieron contraseña. */
+  tienePassword: boolean;
 }
 
 export type AuthResponse = Tokens & { user: User };
@@ -19,6 +21,18 @@ export function login(email: string, password: string) {
   return api<AuthResponse>('/auth/login', {
     method: 'POST',
     body: { email, password },
+    auth: false,
+  });
+}
+
+/**
+ * Entra con Google mandando el ID token que devolvió Google. Si no había
+ * cuenta con ese email, el backend la crea (`nuevo: true`).
+ */
+export function loginWithGoogle(idToken: string) {
+  return api<AuthResponse & { nuevo: boolean }>('/auth/google', {
+    method: 'POST',
+    body: { idToken },
     auth: false,
   });
 }
@@ -69,9 +83,15 @@ export interface ResultadoBorrado {
   nuevoAdministrador: string | null;
 }
 
-/** Borra la cuenta. Pide la contraseña porque es irreversible. */
-export function deleteAccount(password: string) {
-  return api<ResultadoBorrado>('/auth/me', { method: 'DELETE', body: { password } });
+/**
+ * Cómo se confirma el borrado: con la contraseña o, en cuentas de Google sin
+ * contraseña, volviendo a entrar con Google.
+ */
+export type ConfirmacionBorrado = { password: string } | { googleIdToken: string };
+
+/** Borra la cuenta. Pide confirmar la identidad porque es irreversible. */
+export function deleteAccount(confirmacion: ConfirmacionBorrado) {
+  return api<ResultadoBorrado>('/auth/me', { method: 'DELETE', body: confirmacion });
 }
 
 /** Usuario autenticado; sirve para restaurar la sesión al abrir la app. */

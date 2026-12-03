@@ -11,11 +11,13 @@ interface AuthContextValue {
   loading: boolean;
   signIn: (email: string, password: string) => Promise<void>;
   signUp: (nombre: string, email: string, password: string) => Promise<void>;
+  /** Entra (o crea la cuenta) con el ID token de Google. */
+  signInWithGoogle: (idToken: string) => Promise<void>;
   signOut: () => Promise<void>;
   /** Guarda los datos personales y actualiza la sesión en memoria. */
   updateProfile: (input: authApi.UpdateMeInput) => Promise<void>;
   /** Borra la cuenta y cierra la sesión. */
-  deleteAccount: (password: string) => Promise<authApi.ResultadoBorrado>;
+  deleteAccount: (confirmacion: authApi.ConfirmacionBorrado) => Promise<authApi.ResultadoBorrado>;
   /**
    * true justo después de crear la cuenta: el navegador raíz lo usa para abrir
    * el cuestionario de dieta en vez de la despensa. Se apaga al consumirlo.
@@ -91,13 +93,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [persist],
   );
 
+  const signInWithGoogle = useCallback(
+    async (idToken: string) => {
+      const res = await authApi.loginWithGoogle(idToken);
+      // Si la cuenta se creó recién, se ofrece el cuestionario de dieta igual
+      // que después del registro (ver signUp).
+      if (res.nuevo) setRecienRegistrado(true);
+      await persist(res);
+    },
+    [persist],
+  );
+
   const updateProfile = useCallback(async (input: authApi.UpdateMeInput) => {
     setUser(await authApi.updateMe(input));
   }, []);
 
   const deleteAccount = useCallback(
-    async (password: string) => {
-      const resultado = await authApi.deleteAccount(password);
+    async (confirmacion: authApi.ConfirmacionBorrado) => {
+      const resultado = await authApi.deleteAccount(confirmacion);
       // La cuenta ya no existe: la sesión guardada no sirve para nada.
       await clearSession();
       return resultado;
@@ -117,6 +130,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       loading,
       signIn,
       signUp,
+      signInWithGoogle,
       signOut,
       updateProfile,
       deleteAccount,
@@ -128,6 +142,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       loading,
       signIn,
       signUp,
+      signInWithGoogle,
       signOut,
       updateProfile,
       deleteAccount,

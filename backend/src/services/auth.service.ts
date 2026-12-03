@@ -3,6 +3,7 @@ import { Op } from 'sequelize';
 import { sequelize, Household, User, Location, PasswordResetToken } from '../models/index.js';
 import { MINUTOS_VIGENCIA_RESET } from '../models/PasswordResetToken.model.js';
 import { enviarMail } from './mail.service.js';
+import { verificarIdToken } from './google.service.js';
 import { hashPassword, comparePassword } from '../utils/password.handle.js';
 import { signAccessToken, signRefreshToken, verifyRefreshToken } from '../utils/jwt.handle.js';
 import { AppError } from '../utils/app.error.js';
@@ -11,6 +12,7 @@ import type {
   RegisterInput,
   UpdateMeInput,
   ResetPasswordInput,
+  DeleteAccountInput,
 } from '../validations/auth.validation.js';
 
 /** Ubicaciones con las que arranca todo hogar nuevo (las del diseño). */
@@ -33,6 +35,8 @@ interface PublicUser {
   politicaAceptadaEn: Date | null;
   householdId: number;
   rolHogar: string;
+  /** false en cuentas de Google sin contraseña (para pedir otra confirmación). */
+  tienePassword: boolean;
 }
 
 function toPublic(user: User): PublicUser {
@@ -46,6 +50,7 @@ function toPublic(user: User): PublicUser {
     politicaAceptadaEn: user.politicaAceptadaEn ?? null,
     householdId: user.householdId,
     rolHogar: user.rolHogar,
+    tienePassword: !!user.passwordHash,
   };
 }
 
@@ -57,26 +62,39 @@ function issueTokens(user: User) {
   };
 }
 
-/** Registro: crea el usuario y su hogar personal (owner) en una transacción. */
-export async function register(input: RegisterInput) {
-  const existing = await User.findOne({ where: { email: input.email } });
-  if (existing) throw AppError.badRequest('Ese email ya está registrado');
+interface DatosCuentaNueva {
+  email: string;
+  nombre: string;
+  apellido?: string | null;
+  avatarUrl?: string | null;
+  passwordHash?: string | null;
+  googleId?: string | null;
+  householdName?: string;
+}
 
+/**
+ * Crea el usuario con su hogar personal (owner) y las ubicaciones por defecto,
+ * en una transacción, y le abre la sesión. Lo comparten el registro por email
+ * y el alta con Google.
+ */
+function crearCuentaConHogar(datos: DatosCuentaNueva) {
   return sequelize.transaction(async (t) => {
     const household = await Household.create(
-      { nombre: input.householdName ?? `Casa de ${input.nombre}` },
+      { nombre: datos.householdName ?? `Casa de ${datos.nombre}` },
       { transaction: t },
     );
 
-    const passwordHash = await hashPassword(input.password);
     const user = await User.create(
       {
         householdId: household.id,
-        email: input.email,
-        passwordHash,
-        nombre: input.nombre,
+        email: datos.email,
+        passwordHash: datos.passwordHash ?? null,
+        googleId: datos.googleId ?? null,
+        nombre: datos.nombre,
+        apellido: datos.apellido ?? null,
+        avatarUrl: datos.avatarUrl ?? null,
         rolHogar: 'owner',
-        // La app no deja registrarse sin aceptarla; se sella acá para tener
+        // La app no deja crear la cuenta sin aceptarla; se sella acá para tener
         // constancia del consentimiento del lado del servidor.
         politicaAceptadaEn: new Date(),
       },
@@ -97,13 +115,80 @@ export async function register(input: RegisterInput) {
   });
 }
 
+/** Registro: crea el usuario y su hogar personal (owner) en una transacción. */
+export async function register(input: RegisterInput) {
+  const existing = await User.findOne({ where: { email: input.email } });
+  if (existing) throw AppError.badRequest('Ese email ya está registrado');
+
+  return crearCuentaConHogar({
+    email: input.email,
+    nombre: input.nombre,
+    passwordHash: await hashPassword(input.password),
+    householdName: input.householdName,
+  });
+}
+
+/**
+ * Login con Google a partir del ID token que obtuvo la app.
+ *
+ * 1. Si ya hay una cuenta vinculada a ese Google (`google_id`), entra ahí,
+ *    aunque el email de Vesta haya cambiado desde entonces.
+ * 2. Si no, pero hay una cuenta con el mismo email, se vincula: Google ya
+ *    verificó que el email es de esta persona, así que es la misma que se
+ *    registró con contraseña.
+ * 3. Si no hay ninguna, se crea la cuenta con su hogar (`nuevo: true`).
+ */
+export async function loginConGoogle(idToken: string) {
+  const perfil = await verificarIdToken(idToken);
+
+  let user =
+    (await User.findOne({ where: { googleId: perfil.googleId } })) ??
+    (await User.findOne({ where: { email: perfil.email } }));
+
+  if (!user) {
+    const creada = await crearCuentaConHogar({
+      email: perfil.email,
+      nombre: perfil.nombre,
+      apellido: perfil.apellido,
+      avatarUrl: perfil.avatarUrl,
+      googleId: perfil.googleId,
+    });
+    return { ...creada, nuevo: true };
+  }
+
+  if (user.googleId && user.googleId !== perfil.googleId) {
+    // El email coincide pero la cuenta ya está atada a OTRO Google: no se pisa.
+    throw AppError.unauthorized('Ese email ya está vinculado a otra cuenta de Google');
+  }
+
+  if (!user.googleId) {
+    user.googleId = perfil.googleId;
+    // El registro por email nunca verificó que el email fuera de quien lo
+    // cargó; Google sí. Si alguien registró este email antes que su dueño
+    // ("pre-secuestro" de cuenta), su contraseña le seguiría dando acceso a la
+    // cuenta en la que ahora entra el dueño real. Por eso se anula: el dueño
+    // puede volver a definirla con "Olvidé mi contraseña" (le llega el código
+    // a su mail). Su refresh token también muere: abajo se rota.
+    user.passwordHash = null;
+  }
+  // Completa la foto si no tenía; nunca pisa lo que la persona cargó a mano.
+  if (!user.avatarUrl && perfil.avatarUrl) user.avatarUrl = perfil.avatarUrl;
+
+  const tokens = issueTokens(user);
+  user.refreshToken = hashToken(tokens.refreshToken);
+  await user.save();
+
+  return { user: toPublic(user), ...tokens, nuevo: false };
+}
+
 /** Login por email + password. */
 export async function login(input: LoginInput) {
   const user = await User.findOne({ where: { email: input.email } });
   // Mismo mensaje ante usuario inexistente o password mala (no filtrar info).
   if (!user) throw AppError.unauthorized('Credenciales inválidas');
 
-  const ok = await comparePassword(input.password, user.passwordHash);
+  // Cuenta creada con Google y sin contraseña: no hay nada contra qué comparar.
+  const ok = user.passwordHash ? await comparePassword(input.password, user.passwordHash) : false;
   if (!ok) throw AppError.unauthorized('Credenciales inválidas');
 
   const tokens = issueTokens(user);
@@ -276,8 +361,9 @@ export interface ResultadoBorrado {
 /**
  * Borra la cuenta y todo lo que cuelga de ella.
  *
- * Pide la contraseña de nuevo: es irreversible y no puede pasar por tocar un
- * botón sin querer.
+ * Pide confirmar la identidad de nuevo: es irreversible y no puede pasar por
+ * tocar un botón sin querer. Con la contraseña si la cuenta tiene una; si es
+ * de Google sin contraseña, volviendo a entrar con esa misma cuenta de Google.
  *
  * Qué pasa con el hogar:
  *  - Si era la única persona, se borra el hogar entero (la despensa, las listas
@@ -290,12 +376,27 @@ export interface ResultadoBorrado {
  * pero conserva el nombre, así el resto del hogar no pierde el registro de lo
  * que pasó con su despensa.
  */
-export async function deleteAccount(userId: number, password: string): Promise<ResultadoBorrado> {
+export async function deleteAccount(
+  userId: number,
+  confirmacion: DeleteAccountInput,
+): Promise<ResultadoBorrado> {
   const user = await User.findByPk(userId);
   if (!user) throw AppError.unauthorized('Usuario no encontrado');
 
-  const ok = await comparePassword(password, user.passwordHash);
-  if (!ok) throw AppError.unauthorized('La contraseña no es correcta');
+  if (user.passwordHash) {
+    const ok = confirmacion.password
+      ? await comparePassword(confirmacion.password, user.passwordHash)
+      : false;
+    if (!ok) throw AppError.unauthorized('La contraseña no es correcta');
+  } else {
+    if (!confirmacion.googleIdToken) {
+      throw AppError.unauthorized('Confirmá con tu cuenta de Google');
+    }
+    const perfil = await verificarIdToken(confirmacion.googleIdToken);
+    if (perfil.googleId !== user.googleId) {
+      throw AppError.unauthorized('Esa no es la cuenta de Google con la que entraste');
+    }
+  }
 
   return sequelize.transaction(async (t) => {
     const householdId = user.householdId;

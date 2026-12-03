@@ -11,6 +11,12 @@ export const login = asyncHandler(async (req, res) => {
   res.json(result);
 });
 
+export const google = asyncHandler(async (req, res) => {
+  const result = await authService.loginConGoogle(req.body.idToken);
+  // 201 si se creó la cuenta recién, igual que el registro.
+  res.status(result.nuevo ? 201 : 200).json(result);
+});
+
 export const refresh = asyncHandler(async (req, res) => {
   const result = await authService.refresh(req.body.refreshToken);
   res.json(result);
@@ -36,5 +42,5 @@ export const resetPassword = asyncHandler(async (req, res) => {
 });
 
 export const deleteAccount = asyncHandler(async (req, res) => {
-  res.json(await authService.deleteAccount(req.auth!.userId, req.body.password));
+  res.json(await authService.deleteAccount(req.auth!.userId, req.body));
 });
